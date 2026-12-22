@@ -51,6 +51,10 @@ PREP_SRC = NATIVE_DIR / "prep" / "prepare_workspace.py"
 # point at your own registry, and pin by digest for reproducible runs.
 MAIN_IMAGE = "cowork-harbor-main:local"
 POSTGRES_IMAGE = "cowork-postgres:local"
+# What a trial asks its sandbox for. Override with --memory-mb / --storage-mb
+# where a provider allows less (a Daytona sandbox: 8 GB and 10 GB by default).
+MEMORY_MB = 12288
+STORAGE_MB = 20480
 MANIFEST_DB = "/opt/harbor_native_manifest/mcp_manifest.json"
 PUBLIC_GW = "mcp-gateway-public"
 # A DB task's copy of tests/ inside environment/. Harbor on a remote sandbox
@@ -358,8 +362,8 @@ def _task_toml(task: str, servers: list[dict], *, has_db: bool) -> str:
             # there, so cwd and prompt must not disagree.
             workdir = "/workspace/cowork_shared"
             cpus = 4
-            memory_mb = 12288
-            storage_mb = 20480
+            memory_mb = {MEMORY_MB}
+            storage_mb = {STORAGE_MB}
             gpus = 0
 
             # No PostgreSQL credentials on the agent.
@@ -1757,7 +1761,7 @@ def main() -> int:
     """Entry point for generating Harbor-canonical Cowork dataset."""
     import argparse
 
-    global MAIN_IMAGE, POSTGRES_IMAGE, SOURCE_TASKS
+    global MAIN_IMAGE, POSTGRES_IMAGE, SOURCE_TASKS, MEMORY_MB, STORAGE_MB
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -1770,6 +1774,8 @@ def main() -> int:
     parser.add_argument("--tasks", nargs="*", default=None)
     parser.add_argument("--main-image", default=MAIN_IMAGE)
     parser.add_argument("--postgres-image", default=POSTGRES_IMAGE)
+    parser.add_argument("--memory-mb", type=int, default=MEMORY_MB)
+    parser.add_argument("--storage-mb", type=int, default=STORAGE_MB)
     parser.add_argument("--source-tasks", type=Path, default=None)
     parser.add_argument("--pg-user", default="eigent")
     parser.add_argument("--pg-db", default="cowork_gym")
@@ -1782,6 +1788,8 @@ def main() -> int:
     args = parser.parse_args()
     MAIN_IMAGE = args.main_image
     POSTGRES_IMAGE = args.postgres_image
+    MEMORY_MB = args.memory_mb
+    STORAGE_MB = args.storage_mb
     if args.source_tasks:
         # catalog.SOURCE_TASKS is used by servers_for_task; patch module attr.
         import native_mcp.catalog as cat

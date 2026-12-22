@@ -28,6 +28,11 @@ by default. Point them elsewhere with `--main-image` / `--postgres-image`, and
 pin by digest for reproducible runs. Generated trees are gitignored; do not
 commit them.
 
+A generated task asks its sandbox for 4 CPUs, 12 GB of memory and 20 GB of
+disk. Where a provider allows less, generate with `--memory-mb` and
+`--storage-mb`: a Daytona sandbox allows 8 GB and 10 GB by default, and a trial
+runs within them (`--memory-mb 8192 --storage-mb 10240`).
+
 ## Credentials
 
 Generated tasks ship a populated `environment/pg.env` — one credential set per
