@@ -280,7 +280,7 @@ def validate_task(task_dir: Path) -> list[str]:
             errs.append("main mounts pg.env")
         if "./lifecycle:/opt/cowork_lifecycle:ro" not in mb:
             errs.append("main missing lifecycle mount")
-        if "../tests:" in mb or "grader_tests" in mb:
+        if "../tests:" in mb:
             errs.append("main mounts tests tree")
     if "/opt/cowork_lifecycle/workspace_lifecycle.py finalize" not in toml:
         errs.append("task.toml main collect does not finalize via /opt/cowork_lifecycle")
@@ -337,23 +337,20 @@ def validate_task(task_dir: Path) -> list[str]:
         if not block:
             continue
         body = block.group(0)
-        if (
-            "grader_private" in body
-            or "task_contract" in body
-            or "../tests:" in body
-            or "grader_tests" in body
-        ):
+        if "grader_private" in body or "task_contract" in body or "../tests:" in body:
             errs.append(f"{service} mounts private contract")
     # A DB task's grader reads its files from inside environment/, the one
-    # folder a remote sandbox gets; the copy is the tests/ tree, file for file.
+    # folder a remote sandbox gets: the tests/ tree, file for file, named once
+    # in the compose file — in the grader's own mount, so in no other service.
     grader_block = re.search(r"(?ms)^  grader:.*?(?=^  [a-z0-9-]+:|\Z)", compose)
+    grader_mounts = compose.count("grader_tests")
     if grader_block:
-        if "./grader_tests:/tests:ro" not in grader_block.group(0):
-            errs.append("grader does not mount environment/grader_tests")
+        if "./grader_tests:/tests:ro" not in grader_block.group(0) or grader_mounts != 1:
+            errs.append("environment/grader_tests is not mounted on the grader alone")
         tests_files = _tree_files(task_dir / "tests")
         if tests_files != _tree_files(task_dir / "environment" / "grader_tests"):
             errs.append("environment/grader_tests differs from tests/")
-    elif (task_dir / "environment" / "grader_tests").exists():
+    elif grader_mounts or (task_dir / "environment" / "grader_tests").exists():
         errs.append("grader_tests without a grader service")
     if "evaluation_command" in instr or "groundtruth_workspace" in instr:
         errs.append("instruction contains grader contract")
