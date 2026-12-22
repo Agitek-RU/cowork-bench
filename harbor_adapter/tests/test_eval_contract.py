@@ -117,7 +117,7 @@ class TaskConfigContractTests(unittest.TestCase):
                 model="n/a",
                 workspace=str(ws),
                 log_file=str(log),
-                start_time="t0",
+                start_time="2026-10-07T09:30:00.123456",
             ),
         )
         agent = Path(tempfile.mkdtemp(prefix="cowork-strands-"))

@@ -150,6 +150,9 @@ def main() -> None:
             else:
                 shutil.copy2(item, dest)
 
+    # The task's launch time, as the original runner gives it to a task's
+    # setup and to its checker: 83 setups and 16 checkers compute dates from it.
+    started = datetime.now()
     preprocess = PAYLOAD / "preprocess" / "main.py"
     if preprocess.is_file():
         # Mock HTTP is a compose sidecar on agent_net; skip in-prep server.
@@ -168,7 +171,14 @@ def main() -> None:
         preprocess.write_text(src, encoding="utf-8")
         env = dict(**{k: v for k, v in __import__("os").environ.items()})
         rc = subprocess.call(
-            [sys.executable, str(preprocess), "--agent_workspace", str(SHARED)],
+            [
+                sys.executable,
+                str(preprocess),
+                "--agent_workspace",
+                str(SHARED),
+                "--launch_time",
+                started.strftime("%Y-%m-%d %H:%M:%S"),
+            ],
             cwd=str(PAYLOAD),
             env=env,
         )
@@ -182,7 +192,7 @@ def main() -> None:
         model="n/a",
         workspace=str(SHARED),
         log_file=str(TRAJ_LOG),
-        start_time=datetime.now().isoformat(),
+        start_time=started.isoformat(),
     )
     write_agent_context(CONTEXT, payload)
     print(json.dumps({"workspace": str(SHARED), "context": str(CONTEXT)}))

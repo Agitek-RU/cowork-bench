@@ -310,10 +310,16 @@ def assemble_trajectory(
     _assert_completion_detail(completion["completion"])
     if completion.get("task") not in (None, task):
         raise SystemExit("completion task does not match")
+    # The contract is written when the dataset is generated and has no launch
+    # time; the checker is given the one the task's setup ran with.
+    try:
+        launched = datetime.fromisoformat(completion["start_time"])
+    except (TypeError, ValueError) as exc:
+        raise SystemExit("corrupt agent completion") from exc
     if log_path.exists():
         log_path.unlink()
     payload = {
-        "config": contract,
+        "config": dict(contract, launch_time=launched.strftime("%Y-%m-%d %H:%M:%S")),
         "status": completion["status"],
         "start_time": completion["start_time"],
         "end_time": completion.get("end_time") or datetime.now().isoformat(),

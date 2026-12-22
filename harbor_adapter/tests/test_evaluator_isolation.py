@@ -53,7 +53,7 @@ def _visible_agent_context(task: str) -> dict:
             model="n/a",
             workspace="/workspace/cowork_shared",
             log_file="/logs/artifacts/cowork/traj_log.json",
-            start_time="t0",
+            start_time="2026-10-07T09:30:00.123456",
         )
     return {
         "task": task,
@@ -154,7 +154,7 @@ class EvaluatorIsolationTests(unittest.TestCase):
             model="n/a",
             workspace="/workspace/cowork_shared",
             log_file="/logs/artifacts/cowork/traj_log.json",
-            start_time="t0",
+            start_time="2026-10-07T09:30:00.123456",
         )
         contract = build_task_config_dict(task, repo_root=ROOT)
         restored = TaskConfig.from_dict(dict(contract))
@@ -365,6 +365,8 @@ class EvaluatorIsolationTests(unittest.TestCase):
         )
         self.assertEqual(first["status"], second["status"])
         dumped = json.loads(log.read_text(encoding="utf-8"))
+        # The checker is given the launch time the task's setup ran with.
+        self.assertEqual(dumped["config"]["launch_time"], "2026-10-07 09:30:00")
         self.assertIsNone(dumped["config"]["evaluation"]["evaluation_command"])
         self.assertIsNone(dumped["config"]["evaluation"]["groundtruth_workspace"])
         self.assertNotIn("/tmp/evil-grader", json.dumps(dumped))
@@ -521,7 +523,7 @@ def _public_context(workspace: Path, log_file: str) -> Path:
                 "model": "n/a",
                 "workspace": str(workspace),
                 "log_file": log_file,
-                "start_time": "t0",
+                "start_time": "2026-10-07T09:30:00.123456",
             }
         ),
         encoding="utf-8",
@@ -650,7 +652,7 @@ class CompletionTamperTests(unittest.TestCase):
         forged = {
             "task": DB_TASK,
             "status": "success",
-            "start_time": "t0",
+            "start_time": "2026-10-07T09:30:00.123456",
             "end_time": "t1",
             "reward": 1,
             "evaluation_command": "/tmp/evil-grader",
@@ -675,7 +677,7 @@ class CompletionTamperTests(unittest.TestCase):
         innocent = {
             "task": DB_TASK,
             "status": "success",
-            "start_time": "t0",
+            "start_time": "2026-10-07T09:30:00.123456",
             "end_time": "t1",
             "completion": {
                 "confirmed": True,
