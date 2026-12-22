@@ -59,13 +59,17 @@ RUN uv venv --python 3.12.11 /opt/venv && uv pip install --python /opt/venv/bin/
 ENV PATH="/opt/venv/bin:$PATH"
 ENV VIRTUAL_ENV="/opt/venv"
 
-# Install Playwright browser
-RUN playwright install chromium || true
+# No browser here: this venv holds no Playwright, so `playwright install` could
+# only fail. harbor_adapter/Dockerfile.main installs Chromium from the vendored
+# Node Playwright MCP.
 
 # Build every Node-based and Python MCP server under /opt/local_servers.
 # A subdir is treated as a Node server if it has package.json, and as a
 # Python (uv) server if it has pyproject.toml — both can coexist.
 COPY local_servers/ /opt/local_servers/
+# The filesystem server is a copy of servers/src/filesystem and extends the
+# monorepo's root tsconfig two levels up, which is /opt/tsconfig.json here.
+COPY local_servers/servers/tsconfig.json /opt/tsconfig.json
 RUN set -e; for dir in /opt/local_servers/*/; do \
     if [ -f "$dir/package.json" ]; then \
         echo "=== NODE $dir ==="; cd "$dir"; npm install; \

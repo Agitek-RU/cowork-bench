@@ -18,6 +18,8 @@ node_modules
 
 # Runtime outputs / scratch
 dumps
+# Generated Harbor tasks carry every checker and reference answer.
+datasets
 _test_workspace
 benchmark_logs
 

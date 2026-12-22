@@ -61,9 +61,11 @@ harbor run -p datasets/cowork_harbor_canonical_v1/<task> \
   -a openhands -m openai/<served-model> --env docker -n 1
 ```
 
-Pin agent versions to what the image provides — Qwen Code `0.19.9`, OpenHands
-`0.62.0` on Python `3.12.11`; see `harbor_adapter/agent_configs/`. Stock installs
-resolve `@latest` and drift.
+Pin agent versions to what the image provides — Qwen Code `0.19.9`; see
+`harbor_adapter/agent_configs/`. Stock installs resolve `@latest` and drift.
+This branch's image carries no OpenHands: `openhands-ai==0.62.0` pins none of
+its dependencies and no longer imports on a fresh build, so
+`agent_configs/openhands*.yaml` needs an image that has it.
 
 Heavy Docker layers live in the Docker daemon's storage. On shared workers keep
 the checkout, generated tasks, and Harbor jobs on a large volume, and point

@@ -19,10 +19,10 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends curl git build-essential tmux \
     && rm -rf /var/lib/apt/lists/*
 RUN npm install -g @qwen-code/qwen-code@0.19.9
-RUN uv python install 3.12.11 \
-    && uv venv /opt/openhands-venv --python 3.12.11 \
-    && uv pip install --prerelease=allow --python /opt/openhands-venv/bin/python 'openhands-ai==0.62.0' \
-    && /opt/openhands-venv/bin/python -m openhands.core.main --version
+# No OpenHands here: `openhands-ai==0.62.0` pins none of its dependencies, and
+# what they resolve to today does not import (fastmcp needs pydantic_settings).
+# An agent that installs itself at setup, or is uploaded as a binary, needs
+# nothing from this image.
 
 # The localized MOEX fork added a PostgreSQL adapter but did not declare its
 # psycopg2 runtime dependency. Keep this small fix after the heavy, stable CLI
