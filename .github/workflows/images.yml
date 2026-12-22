@@ -1,0 +1,48 @@
+# Builds the two images a Harbor trial of this fork runs in, from the pinned commit below
+# (not from this branch, which adds only this file), and pushes them to GitHub's registry.
+name: Images
+on:
+  push:
+    branches: [images]
+permissions:
+  contents: read
+  packages: write
+env:
+  PIN: bd9dae1c7f95b1e9c073ecb91fb79988b0e55133
+  REG: ghcr.io/agitek-ru
+  SOURCE: https://github.com/Agitek-RU/cowork-bench
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Make room on the runner
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL
+          df -h /
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.PIN }}
+      - name: Sign in to the registry
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - name: Base image
+        run: docker build -t cowork-pack:latest .
+      - name: Main image
+        run: >
+          docker build -f harbor_adapter/Dockerfile.main
+          --label org.opencontainers.image.source=$SOURCE
+          --label org.opencontainers.image.revision=$PIN
+          -t $REG/cowork-harbor-main:${PIN::7} .
+      - name: PostgreSQL image
+        run: >
+          docker build -f harbor_adapter/Dockerfile.postgres
+          --label org.opencontainers.image.source=$SOURCE
+          --label org.opencontainers.image.revision=$PIN
+          -t $REG/cowork-postgres:${PIN::7} .
+      - name: Push
+        run: |
+          for image in cowork-harbor-main cowork-postgres; do
+            docker push $REG/$image:${PIN::7}
+            docker inspect --format '{{index .RepoDigests 0}}' $REG/$image:${PIN::7} | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+          docker images --format '{{.Repository}}:{{.Tag}} {{.Size}}' | grep cowork | tee -a "$GITHUB_STEP_SUMMARY"
