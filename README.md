@@ -4,6 +4,29 @@
 
 **EN:** Cowork Bench is a multi-tool agent benchmark: **496 end-to-end tasks** that mirror real office workflows — pull data from a mock database, build Excel/Word/PPTX artifacts, schedule calendar events, send emails — executed through **MCP (Model Context Protocol) servers** (~120 tools visible per task). Evaluation is **fully deterministic** (programmatic checks + SQL side-effect verification, no LLM-as-judge) and runs entirely locally: one Docker Compose, a seeded PostgreSQL, zero external API calls at eval time. All task statements and system prompts are in **Russian** (identifiers stay Latin for exact matching), with Russia-specific domains (railways, MosBirzha, 1C HR, e-commerce). Requirements: Docker + bash; see the Quick Start below (in Russian). Built on top of [Toolathlon](https://github.com/hkust-nlp/Toolathlon) (Apache 2.0).
 
+## This fork
+
+This branch is two open pull requests of [`cowork-bench/cowork_bench`](https://github.com/cowork-bench/cowork_bench) merged, so the benchmark can run on Harbor in a remote sandbox with the repaired checkers:
+
+- **pull request 5**, head `a3291b8` — every task packaged as a Harbor task (`harbor_adapter/`);
+- **pull request 4**, head `5367249` — the checker repairs, the artifact guards and the evaluator hardening (`docs/EVALUATION_INTEGRITY.md`).
+
+Nothing else of upstream is changed: task texts, fixtures, checkers' logic and the PostgreSQL seed are theirs. What the merge itself changed:
+
+- **One grading contract — pull request 5's.** A content verdict is exactly one `Pass: True` or `Pass: False` line with the matching exit code; anything else is a technical failure with no reward. The three conflicting files (`Dockerfile`, `scripts/run_eval.py`, `utils/evaluation/evaluator.py`) are resolved to it: the evaluator keeps pull request 4's rule that a command found in a trajectory is never run, and reads the verdict as pull request 5 does.
+- **The guards end as a content failure.** `utils/evaluation/artifact_guards.py` prints `Pass: False` before it exits 1 on a missing or unreadable required file and on a missing or empty shared sheet — a bare exit would be read as technical and dropped from the score. The shared-sheet guard takes the database user and password from `PGUSER` and `PGPASSWORD` where they are set.
+- **Two checkers end in a form the generator's classifier reads.** `academic-llm-reasoning-ru-arxiv-word-pptx` ends with `sys.exit` in place of `raise SystemExit`; `canvas-grade-summary` names its error list `all_errors`. What they check is unchanged.
+- **Pull request 4's evaluator tests assert pull request 5's contract** (`tests/test_runner_integrity.py`, `tests/test_runner_review2.py`), and pull request 5's tests no longer plant a command in a trajectory to reach a fixture checker.
+- **`--assembled`.** `scripts/run_eval.py --assembled` says the trajectory was written by the Harbor verifier from the grader-only contract, so its workspace and log paths are used as written. Without the flag pull request 4's rule holds: the paths are re-derived from where the log is, and an output link that leaves the workspace fails the task. The generated `tests/test.sh` passes the flag, so that link check does not run on the Harbor path.
+- **The grader's files travel inside `environment/`.** A remote sandbox (Daytona) is given a task's `environment/` folder alone and runs Docker Compose from it, so a database task carries a copy of its `tests/` tree as `environment/grader_tests`, mounted into the `grader` service and nowhere else. `tests/` itself stays: Harbor finds a task by it and uploads it for the verifier phase. The validator checks the copy file for file and that no service the agent reaches mounts it.
+- **A reader for Berkut's ending** (`harbor_adapter/native_mcp/completion.py`). A Berkut run whose `events.jsonl` ends in `run_end` with a status of the model's own (`done`, `timeout`, a limit) is confirmed, and the checker grades what the workspace holds; a run that ended on its provider, its session or a stop, or wrote no `run_end`, is not. For a run cut by a limit this is more lenient than the original rule.
+- **Pull request 5's frozen versions.** Both pull requests fix the crash a newer `mcp` package causes in `hr1c-mcp-server` and `mcp-clickhouse-server` — pull request 4 by requiring `mcp==1.23.1`, pull request 5 by constraining `mcp==1.26.0` — and together they do not resolve. The two servers keep pull request 5's requirement and constraint. `moex-finance-mcp` keeps pull request 4's declared `psycopg2-binary`, locked at the version pull request 5 constrains (2.9.12).
+- **The image build fails when a step fails.** The base `Dockerfile` no longer runs `playwright install` (no Playwright is installed there; `harbor_adapter/Dockerfile.main` installs the browser), and copies the root `tsconfig.json` the filesystem server extends. `harbor_adapter/Dockerfile.main` no longer preinstalls OpenHands: its unpinned dependencies do not import on a fresh build, and no step of ours could vouch for a repair.
+
+Under pull request 5's contract the source checkers print no `Pass:` line — the Harbor generator adds it to each packaged copy — so the original runner (`run_parallel.sh`, `main.py`) gets no verdicts from this branch. Run it through Harbor: [`harbor_adapter/README.md`](./harbor_adapter/README.md).
+
+Generate the dataset outside this directory, or under `datasets/`, which the images now leave out (they copy the rest of the directory, and a dataset there would put the answers into the agent's image). Fix `--pg-password` when checksums must stay the same between generations.
+
 ---
 
 — мультитул-бенчмарк для LLM-агентов: задачи реальных рабочих процессов, локальная PostgreSQL, без внешних API на этапе прогона.
