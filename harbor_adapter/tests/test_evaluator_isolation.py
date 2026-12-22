@@ -83,11 +83,18 @@ def _assert_agent_tree_clean(test: unittest.TestCase, task_dir: Path) -> None:
         test.assertNotIn("grader_private", block)
         test.assertNotIn("task_contract", block)
         test.assertNotIn("../tests:", block)
+        test.assertNotIn("grader_tests", block)
     for path in task_dir.rglob("*"):
         if not path.is_file():
             continue
         rel = path.relative_to(task_dir).as_posix()
-        if rel.startswith("tests/") or rel.startswith("solution/"):
+        # environment/grader_tests is the grader's copy of tests/: no service
+        # the agent can reach mounts it (asserted above).
+        if (
+            rel.startswith("tests/")
+            or rel.startswith("solution/")
+            or rel.startswith("environment/grader_tests/")
+        ):
             continue
         if path.suffix not in {".md", ".toml", ".yaml", ".yml", ".json", ".sh"}:
             continue
@@ -162,6 +169,7 @@ class EvaluatorIsolationTests(unittest.TestCase):
         self.assertNotIn("cowork_artifacts", gateway)
         main = _service_block(compose, "main")
         self.assertNotIn("../tests:", main)
+        self.assertNotIn("grader_tests", main)
         self.assertIn("rm -f /logs/artifacts/cowork/traj_log.json", main)
         self.assertIn("discard_public_completion()", main)
 
@@ -179,6 +187,7 @@ class EvaluatorIsolationTests(unittest.TestCase):
             block = _service_block(compose, service)
             self.assertNotIn("grader_private", block)
             self.assertNotIn("../tests:", block)
+            self.assertNotIn("grader_tests", block)
 
     def test_grader_only_contract_is_full_task_config(self) -> None:
         from utils.data_structures.task_config import Evaluation, TaskConfig
@@ -209,7 +218,7 @@ class EvaluatorIsolationTests(unittest.TestCase):
             (task_dir / "environment" / "docker-compose.yaml").read_text(encoding="utf-8"),
             "grader",
         )
-        self.assertIn("../tests:/tests:ro", grader)
+        self.assertIn("./grader_tests:/tests:ro", grader)
         script = (task_dir / "tests" / "test.sh").read_text(encoding="utf-8")
         self.assertIn("/tests/grader_private/task_contract.json", script)
         self.assertIn('--contract "$CONTRACT"', script)
@@ -367,7 +376,20 @@ class EvaluatorIsolationTests(unittest.TestCase):
         _assert_agent_tree_clean(self, task_dir)
         compose = (task_dir / "environment" / "docker-compose.yaml").read_text(encoding="utf-8")
         self.assertIn("\n  grader:", compose)
-        self.assertIn("../tests:/tests:ro", _service_block(compose, "grader"))
+        self.assertIn("./grader_tests:/tests:ro", _service_block(compose, "grader"))
+        # The grader's files travel inside environment/, file for file.
+        tests = {
+            path.relative_to(task_dir / "tests").as_posix(): path.read_bytes()
+            for path in (task_dir / "tests").rglob("*")
+            if path.is_file()
+        }
+        copied = {
+            path.relative_to(task_dir / "environment" / "grader_tests").as_posix(): path.read_bytes()
+            for path in (task_dir / "environment" / "grader_tests").rglob("*")
+            if path.is_file()
+        }
+        self.assertIn("grader_private/task_contract.json", tests)
+        self.assertEqual(copied, tests)
 
     def test_non_db_task_has_no_grader_mount_during_agent(self) -> None:
         task_dir = self._generate(self.non_db_task)
@@ -375,6 +397,7 @@ class EvaluatorIsolationTests(unittest.TestCase):
         compose = (task_dir / "environment" / "docker-compose.yaml").read_text(encoding="utf-8")
         self.assertNotIn("\n  grader:", compose)
         self.assertNotIn("../tests:", compose)
+        self.assertFalse((task_dir / "environment" / "grader_tests").exists())
         script = (task_dir / "tests" / "test.sh").read_text(encoding="utf-8")
         self.assertIn("/tests/grader_private/task_contract.json", script)
         private = json.loads((task_dir / "tests" / "grader_private" / "task_contract.json").read_text(encoding="utf-8"))

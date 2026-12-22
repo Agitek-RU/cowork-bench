@@ -84,6 +84,9 @@ Compose is seven services: `postgres`, `workspace-prep`, `grader`,
   mutate that state, and many evaluators check it.
 - `grader` runs on `db_net` only and executes the evaluator via
   `[[verifier.collect]]`, publishing `reward.txt` back to `main`.
+  Its files are `environment/grader_tests`, a copy of the task's `tests/` tree:
+  a remote sandbox is given `environment/` alone, so nothing is mounted from
+  beside it.
 
 ## Oracle
 

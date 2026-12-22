@@ -214,6 +214,16 @@ def _validate_agent_blindness(task_dir: Path) -> list[str]:
     return errs
 
 
+def _tree_files(root: Path) -> dict[str, bytes]:
+    if not root.is_dir():
+        return {}
+    return {
+        path.relative_to(root).as_posix(): path.read_bytes()
+        for path in sorted(root.rglob("*"))
+        if path.is_file()
+    }
+
+
 def validate_task(task_dir: Path) -> list[str]:
     errs: list[str] = []
     tid = task_dir.name
@@ -270,7 +280,7 @@ def validate_task(task_dir: Path) -> list[str]:
             errs.append("main mounts pg.env")
         if "./lifecycle:/opt/cowork_lifecycle:ro" not in mb:
             errs.append("main missing lifecycle mount")
-        if "../tests:" in mb:
+        if "../tests:" in mb or "grader_tests" in mb:
             errs.append("main mounts tests tree")
     if "/opt/cowork_lifecycle/workspace_lifecycle.py finalize" not in toml:
         errs.append("task.toml main collect does not finalize via /opt/cowork_lifecycle")
@@ -327,8 +337,24 @@ def validate_task(task_dir: Path) -> list[str]:
         if not block:
             continue
         body = block.group(0)
-        if "grader_private" in body or "task_contract" in body or "../tests:" in body:
+        if (
+            "grader_private" in body
+            or "task_contract" in body
+            or "../tests:" in body
+            or "grader_tests" in body
+        ):
             errs.append(f"{service} mounts private contract")
+    # A DB task's grader reads its files from inside environment/, the one
+    # folder a remote sandbox gets; the copy is the tests/ tree, file for file.
+    grader_block = re.search(r"(?ms)^  grader:.*?(?=^  [a-z0-9-]+:|\Z)", compose)
+    if grader_block:
+        if "./grader_tests:/tests:ro" not in grader_block.group(0):
+            errs.append("grader does not mount environment/grader_tests")
+        tests_files = _tree_files(task_dir / "tests")
+        if tests_files != _tree_files(task_dir / "environment" / "grader_tests"):
+            errs.append("environment/grader_tests differs from tests/")
+    elif (task_dir / "environment" / "grader_tests").exists():
+        errs.append("grader_tests without a grader service")
     if "evaluation_command" in instr or "groundtruth_workspace" in instr:
         errs.append("instruction contains grader contract")
     if "evaluation_command" in toml or "groundtruth_workspace" in toml:
@@ -349,6 +375,9 @@ def validate_task(task_dir: Path) -> list[str]:
         if path.suffix in {".png", ".jpg", ".pdf", ".tar", ".gz", ".zip", ".pyc"}:
             continue
         rel = path.relative_to(task_dir).as_posix()
+        if rel.startswith("environment/grader_tests/"):
+            # The grader's copy of tests/: the same rules as the original.
+            rel = "tests/" + rel[len("environment/grader_tests/"):]
         if rel.startswith("environment/task_payload/"):
             continue  # source copies may still contain historical literals until prep rewrite
         if rel.startswith("tests/evaluation/") or rel.startswith("tests/groundtruth"):

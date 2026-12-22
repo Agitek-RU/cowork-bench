@@ -9,7 +9,9 @@ Minimal delta vs harbor-native rc packaging:
   - task.toml lists only mcp-gateway-public streamable-http URLs
   - dual gateway compose; no PG* on main
   - main finalize hook mounts only lifecycle modules at /opt/cowork_lifecycle
-  - evaluation/groundtruth stay under tests/ and are not mounted on main
+  - evaluation/groundtruth stay under tests/ and are not mounted on main;
+    a DB task also carries them as environment/grader_tests, mounted on the
+    grader alone, so environment/ is all its Compose project needs
   - solution/solve.sh Oracle for tasks with groundtruth_workspace
   - no Strands / ask_user / per-MCP HTTP rewrite
 """
@@ -51,6 +53,11 @@ MAIN_IMAGE = "cowork-harbor-main:local"
 POSTGRES_IMAGE = "cowork-postgres:local"
 MANIFEST_DB = "/opt/harbor_native_manifest/mcp_manifest.json"
 PUBLIC_GW = "mcp-gateway-public"
+# A DB task's copy of tests/ inside environment/. Harbor on a remote sandbox
+# (Daytona) uploads environment/ alone and runs Compose from it, so the grader
+# cannot mount a folder beside it. Harbor still finds a task by tests/ and
+# uploads it to main for the verifier phase.
+GRADER_TESTS = "grader_tests"
 PUBLIC_BASE = f"http://{PUBLIC_GW}:8000/mcp"
 
 # Exact list of tasks without GitHub groundtruth_workspace (do not invent Oracle).
@@ -625,7 +632,7 @@ def _compose(
       - cowork_workspace:{SHARED_WS}
       - cowork_artifacts:/logs/artifacts/cowork
       - grader_out:/grader_out
-      - ../tests:/tests:ro
+      - ./{GRADER_TESTS}:/tests:ro
     command:
       - sleep
       - infinity
@@ -1669,6 +1676,9 @@ def convert_one(
         json.dumps(contract, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
+    if has_db:
+        # tests/ is complete here: the grader's own copy of it.
+        shutil.copytree(target / "tests", env_dir / GRADER_TESTS)
 
     _copy_payload(source, env_dir / "task_payload")
     preprocess_dir = env_dir / "task_payload" / "preprocess"

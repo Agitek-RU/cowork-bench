@@ -236,7 +236,7 @@ class GeneratedTreeLeakTests(unittest.TestCase):
                 if not path.is_file():
                     continue
                 rel = path.relative_to(task).as_posix()
-                if rel.startswith("tests/") or rel.startswith("solution/") or rel.startswith("environment/task_payload/"):
+                if rel.startswith(("tests/", "solution/", "environment/task_payload/", "environment/grader_tests/")):
                     continue
                 if path.suffix not in {".md", ".toml", ".yaml", ".yml", ".json", ".sh", ".py"}:
                     continue

@@ -80,9 +80,12 @@ class GraderIsolationTests(unittest.TestCase):
             main = yml.split("\n  workspace-prep:")[0]
             self.assertIn("./lifecycle:/opt/cowork_lifecycle:ro", main)
             self.assertNotIn("../tests:", main)
+            self.assertNotIn("grader_tests", main)
         db = _compose("demo-task", has_db=True, has_workspace=True, mock_http=None)
         grader = db.split("\n  grader:")[1].split("mcp-gateway-public:")[0]
-        self.assertIn("../tests:/tests:ro", grader)
+        # Inside environment/: the one folder a remote sandbox is given.
+        self.assertIn("./grader_tests:/tests:ro", grader)
+        self.assertNotIn("../", db)
         file_only = _verifier("demo-task", has_db=False)
         self.assertIn("Cowork traj_log.json not found", file_only)
         self.assertIn("traj_log.json", file_only)
