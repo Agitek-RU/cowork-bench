@@ -161,6 +161,9 @@ def _mock_http_spec(source: Path, instruction: str) -> dict | None:
         raise ValueError(f"{source.name}: HTTP preprocess has no discoverable port")
 
     candidates = (
+        # teamly-fetch-competitor serves this one, an API under /api/, and
+        # also ships a mock_pages.tar.gz its preprocess never opens.
+        Path("files/mock_api"),
         Path("files/mock_pages.tar.gz"),
         Path("files/mock_dashboard.tar.gz"),
         Path("files/mock_pages"),
