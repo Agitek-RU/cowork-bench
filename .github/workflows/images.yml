@@ -8,7 +8,7 @@ permissions:
   contents: read
   packages: write
 env:
-  PIN: bd9dae1c7f95b1e9c073ecb91fb79988b0e55133
+  PIN: dc6aaaa2ffccc99d786c1362c75710b0dfebb791
   REG: ghcr.io/agitek-ru
   SOURCE: https://github.com/Agitek-RU/cowork-bench
 jobs:
