@@ -10,6 +10,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
@@ -169,10 +170,11 @@ class TaskConfigContractTests(unittest.TestCase):
     def test_invalid_config_is_still_rejected(self) -> None:
         TaskEvaluator = _evaluator()
         broken = build_task_config_dict(SMOKE_TASKS[0], repo_root=ROOT)
-        del broken["evaluation"]
-        with self.assertRaises(KeyError) as caught:
+        # The evaluator reads the task from the trajectory and resolves the
+        # grader itself; it never reads the trajectory's `evaluation`.
+        del broken["task_dir"]
+        with self.assertRaises(TypeError):
             TaskConfig.from_dict(dict(broken))
-        self.assertEqual(caught.exception.args[0], "evaluation")
         log = Path(tempfile.mkdtemp(prefix="cowork-bad-")) / "traj_log.json"
         log.write_text(
             json.dumps({"config": broken, "status": "success"}),
@@ -181,7 +183,7 @@ class TaskConfigContractTests(unittest.TestCase):
         outcome = asyncio.run(TaskEvaluator.evaluate_from_log_file(str(log)))
         self.assertIsNone(outcome["pass"])
         self.assertEqual(outcome["failure"], "evaluation_error")
-        self.assertEqual(outcome["details"], "'evaluation'")
+        self.assertEqual(outcome["details"], "'task_dir'")
 
     def test_evaluate_one_reaches_fixture_grader(self) -> None:
         TaskEvaluator = _evaluator()
@@ -197,10 +199,19 @@ class TaskConfigContractTests(unittest.TestCase):
             encoding="utf-8",
         )
         config = build_task_config_dict(task, repo_root=ROOT)
-        config["evaluation"]["evaluation_command"] = f"{sys.executable} {grader}"
+        # A command in the trajectory is never run: the grader is the one
+        # Evaluation.build resolves.
+        config["evaluation"]["evaluation_command"] = "/tmp/evil-grader"
         dump = {"config": config, "status": "success"}
         TaskConfig.from_dict(dict(config))
-        outcome = asyncio.run(TaskEvaluator.evaluate_one(dump))
+        resolved = Evaluation(
+            groundtruth_workspace=None,
+            evaluation_command=f"{sys.executable} {grader}",
+        )
+        with mock.patch(
+            "utils.evaluation.evaluator.Evaluation.build", return_value=resolved
+        ):
+            outcome = asyncio.run(TaskEvaluator.evaluate_one(dump))
         self.assertTrue(sentinel.is_file())
         self.assertTrue(outcome["pass"])
 

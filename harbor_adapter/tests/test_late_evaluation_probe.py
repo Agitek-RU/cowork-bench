@@ -90,7 +90,7 @@ class FromDictSchemaTests(unittest.TestCase):
 class EvaluationBuildTests(unittest.TestCase):
     def test_field_name_is_cn_mode_not_cm_mode(self) -> None:
         source = (ROOT / "utils" / "evaluation" / "evaluator.py").read_text(encoding="utf-8")
-        self.assertIn("cn_mode=getattr(task_config, \"cn_mode\", False)", source)
+        self.assertIn("cn_mode=config.get(\"cn_mode\", False)", source)
         self.assertNotIn("cm_mode", source)
         cfg = TaskConfig.from_dict(_sanitized(DB_TASK))
         self.assertFalse(cfg.cn_mode)
@@ -174,10 +174,15 @@ class EvaluatorReconstructionTests(unittest.TestCase):
             self.assertEqual(result["verdict"], "False")
             self.assertEqual(result["grader_rc"], 1)
 
-    def test_full_contract_does_not_call_build(self) -> None:
-        result = self._run(_full(DB_TASK), cwd=ROOT)
-        self.assertEqual(result["_build_calls"], 0)
-        self.assertIn("evaluation.main", result["_command"])
+    def test_full_contract_is_rebuilt_and_its_command_is_not_run(self) -> None:
+        # A trajectory's own evaluation fields are never executed: the grader
+        # is always the one Evaluation.build resolves.
+        planted = _full(DB_TASK)
+        planted["evaluation"]["evaluation_command"] = "/tmp/evil-grader"
+        result = self._run(planted, cwd=ROOT)
+        self.assertEqual(result["_build_calls"], 1)
+        self.assertIn(f"tasks.finalpool.{DB_TASK}.evaluation.main", result["_command"])
+        self.assertNotIn("/tmp/evil-grader", result["_command"])
 
     def test_sanitized_contract_without_tree_does_not_run_grader(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

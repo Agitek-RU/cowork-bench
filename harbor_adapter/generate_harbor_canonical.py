@@ -1051,7 +1051,7 @@ def _verifier(task: str, *, has_db: bool) -> str:
                     : >"$EVAL_STDERR"
                     set +e
                     PYTHONPATH=/workspace /opt/venv/bin/python3 -u /workspace/scripts/run_eval.py \\
-                      --log_file "$LOG" >"$EVAL_STDOUT" 2>"$EVAL_STDERR"
+                      --log_file "$LOG" --assembled >"$EVAL_STDOUT" 2>"$EVAL_STDERR"
                     EVAL_RC=$?
                     set -e
                   fi
@@ -1205,7 +1205,7 @@ PY
               : >"$EVAL_STDERR"
               set +e
               PYTHONPATH=/workspace /opt/venv/bin/python3 -u /workspace/scripts/run_eval.py \\
-                --log_file "$LOG" >"$EVAL_STDOUT" 2>"$EVAL_STDERR"
+                --log_file "$LOG" --assembled >"$EVAL_STDOUT" 2>"$EVAL_STDERR"
               EVAL_RC=$?
               set -e
             fi

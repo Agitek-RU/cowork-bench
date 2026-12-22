@@ -760,7 +760,8 @@ class GeneratedEvaluatorPathTests(unittest.TestCase):
             ("rc0-false", "import sys\nprint('Pass:    False')\nsys.exit(0)\n", 2, "error", None),
             ("rc1-true", "import sys\nprint('Pass:    True')\nsys.exit(1)\n", 2, "error", None),
             ("signal", "import os, signal\nos.kill(os.getpid(), signal.SIGTERM)\n", None, "error", None),
-            ("timeout-code", "import sys\nsys.exit(124)\n", 124, "error", None),
+            # grade_process reports every exit that is not 0 or 1 as 2.
+            ("timeout-code", "import sys\nsys.exit(124)\n", 2, "error", None),
         ]
         for name, source, expect_rc, tech, reward in cases:
             with self.subTest(name=name):
@@ -1012,20 +1013,35 @@ def _run_generated_eval(classifier_source: str, grader_source: str) -> dict:
     from native_mcp.prep.prepare_workspace import build_task_config_dict
 
     work = Path(tempfile.mkdtemp(prefix="cowork-run-eval-"))
-    grader = work / "grader.py"
+    # The evaluator resolves the grader from the task tree under its working
+    # directory, never from the trajectory: the fixture is that tree's grader.
+    tree = work / "tree"
+    grader = tree / "tasks" / "finalpool" / DB_TASK / "evaluation" / "main.py"
+    grader.parent.mkdir(parents=True)
+    # A regular package, so it is found before the real task's.
+    (grader.parent / "__init__.py").write_text("", encoding="utf-8")
     grader.write_text(grader_source, encoding="utf-8")
     log = work / "traj_log.json"
     config = build_task_config_dict(DB_TASK, repo_root=ROOT)
-    config["evaluation"]["evaluation_command"] = f"{sys.executable} {grader}"
     config["log_file"] = str(log)
     log.write_text(
         json.dumps({"config": config, "status": "success"}),
         encoding="utf-8",
     )
     proc = subprocess.run(
-        [sys.executable, str(ROOT / "scripts" / "run_eval.py"), "--log_file", str(log)],
-        cwd=str(ROOT),
-        env={**os.environ, "PYTHONPATH": _pythonpath()},
+        [
+            sys.executable,
+            str(ROOT / "scripts" / "run_eval.py"),
+            "--log_file",
+            str(log),
+            "--assembled",
+        ],
+        cwd=str(tree),
+        env={
+            **os.environ,
+            "PYTHONPATH": str(tree) + os.pathsep + _pythonpath(),
+            "PYTHON_BIN": sys.executable,
+        },
         capture_output=True,
         text=True,
     )
