@@ -191,6 +191,58 @@ class CompletionInferenceTests(unittest.TestCase):
         self.assertEqual(got.reason, "strands_not_success")
 
 
+    def _berkut(self, *events: dict, tail: str = "") -> Path:
+        d = _agent_dir()
+        lines = [json.dumps({"t": "run_start", "profile": "p", "task": "demo"})]
+        lines += [json.dumps(event) for event in events]
+        (d / "events.jsonl").write_text("\n".join(lines) + "\n" + tail, encoding="utf-8")
+        return d
+
+    def test_berkut_run_that_ended_on_its_own_is_success(self) -> None:
+        # The model's endings: it finished, or met a limit. The checker grades
+        # what the workspace holds.
+        for status in ("done", "timeout", "max_turns", "max_output", "loop", "overflow"):
+            with self.subTest(status=status):
+                d = self._berkut({"t": "run_end", "status": status, "turns": 3})
+                got = infer_completion(d)
+                self.assertTrue(got.confirmed)
+                self.assertEqual(got.reason, "berkut_run_end")
+                self.assertEqual(got.framework, "berkut")
+                self.assertEqual(got.stop_reason, status)
+
+    def test_berkut_structured_result_is_final_over_the_text_scan(self) -> None:
+        # Tool output that mentions a timeout is not the run's ending.
+        d = self._berkut(
+            {"t": "tool_result", "call_id": "1", "text": "TimeoutError: timed out after 30s"},
+            {"t": "run_end", "status": "done", "turns": 2},
+        )
+        (d / "stderr.txt").write_text("warning: a request timed out after 60 s\n", encoding="utf-8")
+        got = infer_completion(d)
+        self.assertTrue(got.confirmed)
+        self.assertEqual(got.reason, "berkut_run_end")
+
+    def test_berkut_ending_that_is_not_the_models_is_not_success(self) -> None:
+        for status in ("provider_error", "session_failure", "interrupted"):
+            with self.subTest(status=status):
+                d = self._berkut({"t": "run_end", "status": status})
+                got = infer_completion(d)
+                self.assertFalse(got.confirmed)
+                self.assertEqual(got.reason, "berkut_not_the_models_ending")
+                self.assertEqual(got.stop_reason, status)
+
+    def test_berkut_stream_without_run_end_is_not_success(self) -> None:
+        # Harbor stopped waiting before Berkut wrote run_end; a killed run can
+        # leave a torn last line. A child agent's run_end is not the run's.
+        d = self._berkut(
+            {"t": "agent", "id": "a-1", "event": {"t": "run_end", "status": "done"}},
+            tail='{"t":"run_e',
+        )
+        got = infer_completion(d)
+        self.assertFalse(got.confirmed)
+        self.assertEqual(got.reason, "berkut_no_run_end")
+        self.assertEqual(got.framework, "berkut")
+
+
 class FinalizeContractTests(unittest.TestCase):
     def setUp(self) -> None:
         self.artifacts = Path(tempfile.mkdtemp(prefix="cowork-artifacts-"))

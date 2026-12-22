@@ -1,4 +1,4 @@
-"""Fail-closed completion inference for stock Harbor OpenHands / Qwen Code.
+"""Fail-closed completion inference for stock Harbor OpenHands / Qwen Code / Berkut.
 
 Harbor does **not** put TrialResult into the task container before the
 verifier. Collect hooks and tests/test.sh only see /logs/agent/* and the
@@ -8,6 +8,11 @@ workspace. Stock adapters also do not share one "task complete" API:
 - Strands: ``strands-result.json`` ``stop_reason`` with a null ``error``.
   ``end_turn`` and ``stop_sequence`` confirm completion. Other stop reasons
   are recorded and are not success.
+- Berkut: ``events.jsonl`` whose last event is ``run_end``. An ending that
+  is the model's (``done``, ``timeout``, a limit) confirms completion: the
+  run ended on its own and the checker grades what the workspace holds. An
+  ending that is the provider's or the session's, or a stream that stops
+  before ``run_end``, is not success.
 - Qwen Code: session jsonl has turns/tools; no first-class finish. Optional
   workspace marker ``.cowork/TURN_FINISHED`` is the only agent-agnostic proof.
 - Exit code 0 is **not** completion (max iterations often exits 0).
@@ -27,6 +32,8 @@ from pathlib import Path
 from typing import Any, Iterable
 
 STRANDS_SUCCESS_STOP = {"end_turn", "stop_sequence"}
+# Berkut's run_end statuses that are not the model's ending.
+BERKUT_NOT_MODEL_STATUS = {"provider_error", "session_failure", "interrupted"}
 
 FINISH_ACTIONS = {
     "finish",
@@ -88,6 +95,9 @@ def infer_completion(
     strands = _strands_finish(agent_dir)
     if strands is not None:
         return strands
+    berkut = _berkut_finish(agent_dir)
+    if berkut is not None:
+        return berkut
 
     timeout = _scan_text_markers(agent_dir, TIMEOUT_MARKERS)
     if timeout:
@@ -183,6 +193,45 @@ def _strands_finish(agent_dir: Path) -> CompletionInference | None:
         framework="strands",
         evidence=[str(path)],
         stop_reason=stop_reason,
+    )
+
+
+def _berkut_finish(agent_dir: Path) -> CompletionInference | None:
+    """Read Berkut's events.jsonl. None when this directory is not a Berkut run."""
+    path = agent_dir / "events.jsonl"
+    try:
+        lines = path.read_text(encoding="utf-8", errors="replace").split("\n")
+    except OSError:
+        return None
+    events = []
+    for line in lines:
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError:
+            # A killed run can leave a torn last line.
+            continue
+        if isinstance(event, dict):
+            events.append(event)
+    if not events or events[0].get("t") != "run_start":
+        return None
+    last = events[-1]
+    ended = last.get("t") == "run_end"
+    raw_status = last.get("status") if ended else None
+    status = raw_status if isinstance(raw_status, str) and raw_status else None
+    ok = status is not None and status not in BERKUT_NOT_MODEL_STATUS
+    if ok:
+        reason = "berkut_run_end"
+    elif ended:
+        reason = "berkut_not_the_models_ending"
+    else:
+        reason = "berkut_no_run_end"
+    return CompletionInference(
+        confirmed=ok,
+        status="SUCCESS" if ok else "FAILED",
+        reason=reason,
+        framework="berkut",
+        evidence=[str(path)],
+        stop_reason=status,
     )
 
 
