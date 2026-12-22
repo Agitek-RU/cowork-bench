@@ -48,6 +48,11 @@ def main():
     parser.add_argument("--res_log_file", type=str, required=False)
     args = parser.parse_args()
 
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
+    from utils.evaluation.artifact_guards import require_task_artifacts
+    require_task_artifacts(__file__, args.agent_workspace)
+
     docx_path = os.path.join(args.agent_workspace, "Literature_Review.docx")
 
     # Check 1: File exists

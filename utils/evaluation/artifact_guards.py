@@ -11,6 +11,9 @@ from xml.etree.ElementTree import ParseError
 
 
 REQUIRED_FILES = {
+    "academic-rag-lit-review-ru-arxiv-word-memory": [
+        "Literature_Review.docx"
+    ],
     "academic-llm-reasoning-ru-arxiv-word-pptx": [
         "LLM_Reasoning_Review.docx",
         "LLM_Reasoning_Slides.pptx"
@@ -152,6 +155,9 @@ REQUIRED_FILES = {
     ],
     "kulinar-survey-analysis": [
         "Preference_Analysis.xlsx"
+    ],
+    "kulinar-terminal-menu-generator": [
+        "Weekly_Menu.docx"
     ],
     "kulinar-teamly-recipe-kb": [
         "Recipe_Comparison.xlsx"
