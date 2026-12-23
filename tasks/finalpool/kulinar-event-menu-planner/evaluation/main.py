@@ -25,7 +25,9 @@ DB_CONFIG = {
 
 # Semantic anchors from files/mock_pages/api/event_details.json
 GUEST_COUNT = 50
-BUDGET_PER_PERSON = 30
+# 2500 ₽: the event is priced in RUB (currency in event_details.json); the old
+# 30 was the USD budget of the source task and no RUB menu can meet it.
+BUDGET_PER_PERSON = 2500
 DIETARY = {"vegetarian": 10, "gluten_free": 5, "nut_allergy": 3}
 
 # Critical (semantic) checks: any failure => overall FAIL regardless of accuracy.
@@ -33,7 +35,7 @@ CRITICAL_CHECKS = {
     "Excel exists",
     "Menu Plan covers all 3 courses",
     "Menu Plan has >= 6 rows (2 per course)",
-    "Cost_Per_Person <= 30",
+    "Cost_Per_Person <= 2500",
     "Budget_Variance == budget - cost_per_person",
     "Service_Fee_Estimate ~= 15% of food cost",
     "Dietary Accommodations covers 3 restrictions with correct guest counts",
@@ -160,11 +162,11 @@ def check_excel(workspace):
         fee = to_float(metrics.get(fee_key)) if fee_key else None
 
         # Cost per person within budget (semantic, critical)
-        record("Cost_Per_Person <= 30", cpp is not None and cpp <= BUDGET_PER_PERSON,
+        record("Cost_Per_Person <= 2500", cpp is not None and cpp <= BUDGET_PER_PERSON,
                f"Got {cpp}")
 
         # Budget_Per_Person should equal the source value (non-critical structural)
-        record("Budget_Per_Person == 30", budget is not None and num_close(budget, BUDGET_PER_PERSON, 0.01),
+        record("Budget_Per_Person == 2500", budget is not None and num_close(budget, BUDGET_PER_PERSON, 0.01),
                f"Got {budget}")
 
         # Budget_Variance arithmetic: budget - cost_per_person (critical)

@@ -125,12 +125,15 @@ def check_gcal():
         conn = psycopg2.connect(**DB)
         cur = conn.cursor()
         cur.execute("""
-            SELECT summary, start_datetime, end_datetime
+            SELECT summary,
+                   ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS start_datetime,
+                   ((end_datetime AT TIME ZONE COALESCE(end_timezone, start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS end_datetime
             FROM gcal.events
             WHERE (LOWER(summary) LIKE '%sla review%'
                    OR LOWER(summary) LIKE '%support%review%'
                    OR LOWER(summary) LIKE '%обзор%поддержк%')
-            AND start_datetime >= '2026-04-01T00:00:00'
+            AND ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') >= '2026-04-01T00:00:00'
+
         """)
         events = cur.fetchall()
         cur.close()

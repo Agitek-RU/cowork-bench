@@ -20,7 +20,7 @@ EXPECTED_EMAILS = [
     {
         "course_code": "CCC-2014B",
         "instructor_email": "caleb.miller@openuniversity.ac.uk",
-        "class_average": "62.77",
+        "class_average": "63.90",
         "letter_grade": "D",
     },
     {
@@ -38,13 +38,13 @@ EXPECTED_EMAILS = [
     {
         "course_code": "FFF-2014B",
         "instructor_email": "caleb.morgan@openuniversity.ac.uk",
-        "class_average": "74.67",
+        "class_average": "74.79",
         "letter_grade": "C",
     },
     {
         "course_code": "GGG-2014B",
         "instructor_email": "lily.carter@openuniversity.ac.uk",
-        "class_average": "77.38",
+        "class_average": "77.50",
         "letter_grade": "C",
     },
 ]

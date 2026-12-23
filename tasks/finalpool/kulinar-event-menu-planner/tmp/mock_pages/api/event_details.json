@@ -2,7 +2,7 @@
   "event_name": "Annual Company Dinner",
   "date": "2026-04-15",
   "guest_count": 50,
-  "budget_per_person": 30,
+  "budget_per_person": 2500,
   "dietary_restrictions": {
     "vegetarian": 10,
     "gluten_free": 5,

@@ -6,6 +6,7 @@ Checks:
 """
 import argparse
 import os
+import re
 import sys
 
 import openpyxl
@@ -231,6 +232,16 @@ def check_excel(agent_workspace, gt_workspace, expected_bands, expected_total, e
     return True
 
 
+def _integers(text):
+    """Whole numbers written in text, digit grouping by comma, dot or space
+    (NBSP, narrow NBSP included) read as one number: "16,228", "16 228" -> 16228;
+    a decimal such as "805,20" is not a whole number."""
+    pattern = (r"(?<![\d.,])"
+               r"(?:\d{1,3}(?:([,. \u00a0\u202f])\d{3}(?:\1\d{3})*)?(?![,. \u00a0\u202f]\d{3}(?!\d))|\d{4,})"
+               r"(?!\d|[.,]\d)")
+    return {int(re.sub(r"\D", "", m.group(0))) for m in re.finditer(pattern, text)}
+
+
 def check_word(agent_workspace, expected_total, expected_bands):
     """Check Grade_Report.docx exists and has required content."""
     print("\n=== Checking Word Document ===")
@@ -270,8 +281,12 @@ def check_word(agent_workspace, expected_total, expected_bands):
                f"Found {len(doc.tables)} tables")
 
         # Total graded submissions (live-computed) must appear in prose or table.
+        # Read each cell on its own: adjacent cells joined by a space must not
+        # make one grouped number.
+        written = _integers(all_text).union(
+            *(_integers(cell.text) for t in doc.tables for row in t.rows for cell in row.cells))
         record("Word doc mentions total submissions",
-               str(expected_total) in full_text,
+               int(expected_total) in written,
                f"Expected {expected_total} to be mentioned", critical=True)
 
         # The grade-distribution table band rows must match the Distribution counts.

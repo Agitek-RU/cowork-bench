@@ -352,13 +352,13 @@ def check_gcal():
         cur = conn.cursor()
         cur.execute(
             """
-            SELECT summary, start_datetime::date
+            SELECT summary, ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC')::date
               FROM gcal.events
              WHERE summary ILIKE '%доставк%'
                 OR summary ILIKE '%кейтеринг%'
                 OR summary ILIKE '%catering%delivery%'
                 OR summary ILIKE '%day%delivery%'
-             ORDER BY start_datetime
+             ORDER BY ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC')
             """
         )
         rows = cur.fetchall()

@@ -313,13 +313,20 @@ def check_gcal(below75, titles):
     end_available = True
     try:
         cur.execute(
-            "SELECT summary, start_datetime, end_datetime "
-            "FROM gcal.events ORDER BY start_datetime")
+            "SELECT summary, "
+            "((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS start_datetime, "
+            "((end_datetime AT TIME ZONE COALESCE(end_timezone, start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS end_datetime "
+            "FROM gcal.events "
+            "ORDER BY ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC')")
         events = cur.fetchall()
     except Exception:
         conn.rollback()
         end_available = False
-        cur.execute("SELECT summary, start_datetime FROM gcal.events ORDER BY start_datetime")
+        cur.execute("SELECT summary, "
+                    "((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS start_datetime "
+                    "FROM gcal.events "
+                    "ORDER BY ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC')")
+
         events = [(r[0], r[1], None) for r in cur.fetchall()]
 
     review_events = [e for e in events

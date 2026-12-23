@@ -303,7 +303,9 @@ def check_gcal_critical():
     conn = psycopg2.connect(**DB_CONFIG)
     cur = conn.cursor()
     try:
-        cur.execute("""SELECT summary, description, start_datetime, end_datetime
+        cur.execute("""SELECT summary, description,
+                   ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS start_datetime,
+                   ((end_datetime AT TIME ZONE COALESCE(end_timezone, start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS end_datetime
             FROM gcal.events
             WHERE lower(summary) LIKE '%compensation%' OR lower(summary) LIKE '%q4%bonus%'""")
         events = cur.fetchall()
@@ -338,9 +340,13 @@ def check_gcal_critical():
 
                 # Zero overlap with pre-seeded conflict events.
                 try:
-                    cur.execute("""SELECT summary, start_datetime, end_datetime FROM gcal.events
+                    cur.execute("""SELECT summary,
+                               ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS start_datetime,
+                               ((end_datetime AT TIME ZONE COALESCE(end_timezone, start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS end_datetime
+                        FROM gcal.events
                         WHERE lower(summary) NOT LIKE '%%compensation%%'
-                        AND start_datetime < %s AND end_datetime > %s""",
+                        AND ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') < %s
+                        AND ((end_datetime AT TIME ZONE COALESCE(end_timezone, start_timezone, 'UTC')) AT TIME ZONE 'UTC') > %s""",
                         (end_dt, start_dt))
                     conflicts = cur.fetchall()
                     check("No conflicts with existing events", len(conflicts) == 0,
@@ -389,15 +395,20 @@ def _entries(data):
     return []
 
 
+def _key(k):
+    # "bonus amount", "bonus_amount" and "Bonus-Amount" name one field.
+    return " ".join(str(k).lower().replace("_", " ").replace("-", " ").split())
+
+
 def _get(row, *keys):
-    low = {k.lower(): v for k, v in row.items()}
+    low = {_key(k): v for k, v in row.items()}
     for k in keys:
-        if k.lower() in low:
-            return low[k.lower()]
+        if _key(k) in low:
+            return low[_key(k)]
     # substring fallback
     for k in keys:
         for lk, lv in low.items():
-            if k.lower() in lk:
+            if _key(k) in lk:
                 return lv
     return None
 
@@ -595,7 +606,8 @@ def check_reverse_validation():
     conn = psycopg2.connect(**DB_CONFIG)
     cur = conn.cursor()
     try:
-        cur.execute("""SELECT summary, start_datetime FROM gcal.events
+        cur.execute("""SELECT summary, ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS start_datetime
+            FROM gcal.events
             WHERE lower(summary) LIKE '%compensation%review%'""")
         comp_events = cur.fetchall()
         check("No duplicate Compensation Review events", len(comp_events) <= 1,

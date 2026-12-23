@@ -87,6 +87,24 @@ def get_expected_data():
     """)
     highest_rated = cur.fetchone()[0]
 
+    # "Alphabetical" ties are broken above by the database collation, which
+    # ignores case (boAt < BOXTUDIO). A plain code-point sort (Python sorted(),
+    # the groundtruth workbook) puts capitals first (BOXTUDIO < boAt); both read
+    # the instruction, so the code-point order is accepted as well.
+    cur.execute("""
+        SELECT p.name, COUNT(r.id), ROUND(AVG(r.rating)::numeric, 2),
+               SUM(CASE WHEN r.rating=5 THEN 1 ELSE 0 END),
+               SUM(CASE WHEN r.rating=1 THEN 1 ELSE 0 END),
+               AVG(r.rating)
+        FROM wc.product_reviews r
+        JOIN wc.products p ON r.product_id = p.id
+        GROUP BY p.name
+    """)
+    all_products = cur.fetchall()
+    by_count = sorted(all_products, key=lambda p: (-p[1], p[0]))
+    top_products_codepoint = [p[:5] for p in by_count[:20]]
+    rated = sorted((p for p in all_products if p[1] >= 3), key=lambda p: (-p[5], p[0]))
+
     cur.close()
     conn.close()
     return {
@@ -94,8 +112,11 @@ def get_expected_data():
         "overall_avg": float(overall_avg),
         "rating_dist": rating_dist,
         "top_products": top_products,
+        "top_products_codepoint": top_products_codepoint,
         "most_reviewed": most_reviewed,
+        "most_reviewed_codepoint": by_count[0][0],
         "highest_rated": highest_rated,
+        "highest_rated_codepoint": rated[0][0] if rated else highest_rated,
     }
 
 
@@ -327,10 +348,12 @@ def check_critical(agent_workspace, expected):
             high_val = v
 
     crit("[CRITICAL] Summary Most_Reviewed_Product matches expected",
-         most_val is not None and norm_name(most_val) == norm_name(expected["most_reviewed"]),
+         most_val is not None and norm_name(most_val) in (
+             norm_name(expected["most_reviewed"]), norm_name(expected["most_reviewed_codepoint"])),
          f"Expected {expected['most_reviewed']!r}, got {most_val!r}")
     crit("[CRITICAL] Summary Highest_Rated_Product matches expected",
-         high_val is not None and norm_name(high_val) == norm_name(expected["highest_rated"]),
+         high_val is not None and norm_name(high_val) in (
+             norm_name(expected["highest_rated"]), norm_name(expected["highest_rated_codepoint"])),
          f"Expected {expected['highest_rated']!r}, got {high_val!r}")
 
     # ---- Product Reviews: top-20 set + order + per-row metrics ----
@@ -340,9 +363,11 @@ def check_critical(agent_workspace, expected):
     else:
         rows = list(pr_sheet.iter_rows(min_row=2, values_only=True))
         rows = [r for r in rows if r and r[0]]
-        exp = expected["top_products"]  # name, count, avg, five, one
         # Same ordered set of names
         got_names = [norm_name(r[0]) for r in rows]
+        exp = next((v for v in (expected["top_products"], expected["top_products_codepoint"])
+                    if [norm_name(p[0]) for p in v] == got_names),
+                   expected["top_products"])  # name, count, avg, five, one
         exp_names = [norm_name(p[0]) for p in exp]
         crit("[CRITICAL] Product Reviews top-20 names+order match expected",
              got_names == exp_names,

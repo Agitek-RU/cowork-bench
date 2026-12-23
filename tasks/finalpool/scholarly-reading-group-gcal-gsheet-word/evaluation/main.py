@@ -152,9 +152,9 @@ def check_gcal():
         cur = conn.cursor()
 
         cur.execute("""
-            SELECT summary, start_datetime FROM gcal.events
+            SELECT summary, ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS start_datetime FROM gcal.events
             WHERE LOWER(summary) LIKE '%reading group%' OR LOWER(summary) LIKE '%transformer%'
-            ORDER BY start_datetime
+            ORDER BY ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC')
         """)
         events = cur.fetchall()
         record("GCal has at least 3 Reading Group events", len(events) >= 3,
@@ -169,7 +169,7 @@ def check_gcal():
         record("GCal: событие 30 марта 2026", has_march30, f"Dates found: {dates}")
 
         cur.execute("""
-            SELECT EXTRACT(HOUR FROM start_datetime AT TIME ZONE 'UTC') as utc_hour
+            SELECT EXTRACT(HOUR FROM ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') AT TIME ZONE 'UTC') as utc_hour
             FROM gcal.events
             WHERE LOWER(summary) LIKE '%reading group%' OR LOWER(summary) LIKE '%transformer%'
         """)

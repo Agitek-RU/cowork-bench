@@ -295,10 +295,11 @@ def check_calendar(expected):
     cur = conn.cursor()
 
     cur.execute("""
-        SELECT summary, description, start_datetime
+        SELECT summary, description,
+               ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS start_datetime
         FROM gcal.events
         WHERE LOWER(summary) LIKE '%follow%up%' OR LOWER(summary) LIKE '%follow-up%'
-        ORDER BY start_datetime
+        ORDER BY ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC')
     """)
     events = cur.fetchall()
 

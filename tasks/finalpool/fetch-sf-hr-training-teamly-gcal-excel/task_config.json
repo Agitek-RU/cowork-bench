@@ -4,6 +4,7 @@
     "clickhouse",
     "teamly",
     "google_calendar",
+    "emails",
     "excel",
     "pdf-tools",
     "terminal"

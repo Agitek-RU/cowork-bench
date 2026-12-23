@@ -1,7 +1,10 @@
 """
 Preprocess script for canvas-quiz-analysis-email task.
 
-Canvas is read-only. This script clears email tables.
+Canvas is read-only except for one repair: the seed stores quiz scores on a
+0-100 scale while points_possible of course 3's quizzes is 1.00, which makes
+"60 % of the maximum points" meaningless. The repair sets those quizzes'
+points_possible to 100, the scale the scores are on. It also clears email tables.
 """
 import os
 import argparse
@@ -26,6 +29,14 @@ def main():
     cur = conn.cursor()
 
     try:
+        cur.execute("""
+            UPDATE canvas.quizzes q SET points_possible = 100
+            WHERE q.course_id = 3 AND q.points_possible < 100
+              AND EXISTS (SELECT 1 FROM canvas.quiz_submissions s
+                          WHERE s.quiz_id = q.id AND s.score > q.points_possible)
+        """)
+        print(f"[preprocess] Quiz points_possible set to the score scale (100): {cur.rowcount} quizzes.")
+
         print("[preprocess] Clearing email data...")
         cur.execute("DELETE FROM email.attachments")
         cur.execute("DELETE FROM email.sent_log")

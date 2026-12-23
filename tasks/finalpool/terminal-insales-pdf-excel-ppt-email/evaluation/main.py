@@ -28,7 +28,11 @@ RECALLED_PRODUCT_IDS = [16, 72, 74]
 
 
 def get_expected_from_db():
-    """Query WC schema dynamically for recall impact values."""
+    """Query WC schema dynamically for recall impact values.
+
+    Every order holding a recalled product counts, whatever its status: the
+    task asks for all such orders, and the reference workbook counts them all.
+    """
     defaults = {
         "max_product_revenue": 9781.38,
         "total_revenue": 12050.42,
@@ -45,7 +49,6 @@ def get_expected_from_db():
             SELECT SUM((li->>'total')::numeric) as rev
             FROM wc.orders o, jsonb_array_elements(o.line_items) li
             WHERE (li->>'product_id')::int IN %s
-              AND o.status NOT IN ('cancelled','refunded','failed')
             GROUP BY (li->>'product_id')::int
             ORDER BY rev DESC LIMIT 1
         """, (tuple(RECALLED_PRODUCT_IDS),))
@@ -64,7 +67,6 @@ def get_expected_from_db():
                 COUNT(DISTINCT lower(o.billing->>'email')) as unique_customers
             FROM wc.orders o, jsonb_array_elements(o.line_items) li
             WHERE (li->>'product_id')::int IN %s
-              AND o.status NOT IN ('cancelled','refunded','failed')
         """, (tuple(RECALLED_PRODUCT_IDS),))
         row = cur.fetchone()
         if row:

@@ -56,7 +56,7 @@ TRANSFORMER_PAPERS = [
         "authors": [{"name": "Dzmitry Bahdanau"}, {"name": "Kyunghyun Cho"}, {"name": "Yoshua Bengio"}],
         "published": "2014-09-01T00:00:00",
         "journal_ref": "ICLR 2015",
-        "summary": "Neural machine translation is a recently proposed approach to the machine translation task. We conjecture that the use of a fixed-length vector is a bottleneck and propose to automatically search for parts of a source sentence that are relevant to predicting a target word. This soft attention markedly improves translation quality on standard benchmark translation tasks, with the largest gains on long sentences.",
+        "summary": "Neural machine translation is a recently proposed approach to the machine translation task. Unlike traditional statistical machine translation, it aims at building a single neural network that can be jointly tuned to maximize translation performance. We conjecture that the use of a fixed-length vector is a bottleneck and propose to automatically search for parts of a source sentence that are relevant to predicting a target word. This soft attention markedly improves translation quality on standard benchmark translation tasks, with the largest gains on long sentences.",
         "categories": ["cs.CL", "cs.LG"],
         "category": "Applications"
     },
@@ -82,7 +82,9 @@ TRANSFORMER_PAPERS = [
     },
 ]
 
-# 3 noise papers (not about transformers, only in arxiv)
+# 3 noise papers (not about transformers, only in arxiv). Every arxiv paper
+# carries "transformer" or "neural network" in its summary: the task finds the
+# arxiv side with exactly those two searches, and the evaluation expects all 9.
 NOISE_PAPERS = [
     {
         "id": "1207.00580",
@@ -105,7 +107,7 @@ NOISE_PAPERS = [
         "title": "Playing Atari with Deep Reinforcement Learning",
         "authors": [{"name": "Volodymyr Mnih"}, {"name": "Koray Kavukcuoglu"}],
         "published": "2013-12-19T00:00:00",
-        "summary": "We present the first deep learning model to successfully learn control policies directly from high-dimensional sensory input using reinforcement learning.",
+        "summary": "We present the first deep learning model to successfully learn control policies directly from high-dimensional sensory input using reinforcement learning. The model is a convolutional neural network, trained with a variant of Q-learning.",
         "categories": ["cs.LG", "cs.AI"]
     },
 ]

@@ -250,7 +250,10 @@ def check_terminal_output(agent_workspace):
 def _gcal_events():
     conn = psycopg2.connect(**DB_CONFIG)
     cur = conn.cursor()
-    cur.execute("SELECT summary, description, start_datetime, end_datetime FROM gcal.events")
+    cur.execute("SELECT summary, description, "
+                "((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS start_datetime, "
+                "((end_datetime AT TIME ZONE COALESCE(end_timezone, start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS end_datetime "
+                "FROM gcal.events")
     rows = cur.fetchall()
     cur.close()
     conn.close()
@@ -449,7 +452,8 @@ def check_reverse_validation(workspace):
             WHERE (summary ILIKE '%%price review%%'
                    OR summary ILIKE '%%обзор цен%%'
                    OR summary ILIKE '%%пересмотр цен%%')
-              AND start_datetime < '2026-03-10'
+              AND ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') < '2026-03-10'
+
         """)
         early_events = cur.fetchone()[0]
         record("No price review events before March 10", early_events == 0,

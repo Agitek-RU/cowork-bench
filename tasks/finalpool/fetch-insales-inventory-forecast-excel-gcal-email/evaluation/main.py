@@ -185,8 +185,14 @@ def run_evaluation(agent_workspace, groundtruth_workspace, launch_time, res_log_
                     formula_ok = False
                     bad.append(f"{row['product']}: Daily_Rate {dr} != {exp_dr}")
                     continue
-                exp_drem = round(cs / dr, 1) if dr else None
-                if exp_drem is None or abs(drem - exp_drem) > 0.2:
+                # Days_Remaining = Current_Stock / Daily_Rate, where Daily_Rate is
+                # Total_Sales / 90 — unrounded; dividing by the rounded rate shown
+                # in the sheet is accepted too.
+                exp_drems = [round(cs / (ts / 90), 1)] if ts else []
+                if dr:
+                    exp_drems.append(round(cs / dr, 1))
+                exp_drem = exp_drems[0] if exp_drems else None
+                if not exp_drems or all(abs(drem - e) > 0.2 for e in exp_drems):
                     formula_ok = False
                     bad.append(f"{row['product']}: Days_Remaining {drem} != {exp_drem}")
                     continue

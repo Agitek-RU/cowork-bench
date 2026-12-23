@@ -317,7 +317,9 @@ def check_calendar():
     conn = psycopg2.connect(**DB_CONFIG)
     cur = conn.cursor()
 
-    cur.execute("SELECT id, summary, start_datetime FROM gcal.events")
+    cur.execute("SELECT id, summary, "
+                "((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS start_datetime "
+                "FROM gcal.events")
     events = cur.fetchall()
 
     record("Calendar events created", len(events) >= 3, f"Found {len(events)} events")

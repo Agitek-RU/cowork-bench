@@ -286,7 +286,9 @@ def check_calendar():
         cur = conn.cursor()
 
         cur.execute("""
-            SELECT summary, description, start_datetime, end_datetime
+            SELECT summary, description,
+                   ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS start_datetime,
+                   ((end_datetime AT TIME ZONE COALESCE(end_timezone, start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS end_datetime
             FROM gcal.events
         """)
         all_events = cur.fetchall()
@@ -299,6 +301,8 @@ def check_calendar():
                 or ("grade" in e[0].lower() and "review" in e[0].lower())
                 or "biochemistry" in e[0].lower()
                 or "bioinformatics" in e[0].lower()
+                or "биохими" in e[0].lower()
+                or "биоинформат" in e[0].lower()
             )
         ]
         check("At least 1 grade equity review meeting scheduled",
@@ -311,7 +315,10 @@ def check_calendar():
         for e in equity_events:
             summary = (e[0] or "")
             slow = summary.lower()
-            mentions_course = ("biochemistry" in slow or "bioinformatics" in slow)
+            # The course is named in the LMS in Russian; the task's example
+            # title is English. Either names the course.
+            mentions_course = ("biochemistry" in slow or "bioinformatics" in slow
+                               or "биохими" in slow or "биоинформат" in slow)
             mentions_review = ("grade equity review" in slow or
                                ("equity" in slow and "review" in slow))
             in_week = _in_target_week(e[2])
@@ -342,7 +349,8 @@ def check_calendar():
             (str(e[0]) + " " + str(e[1] or "")).lower() for e in equity_events
         )
         check("Meeting mentions 'Biochemistry' or relevant course",
-              "biochemistry" in event_texts or "bioinformatics" in event_texts,
+              "biochemistry" in event_texts or "bioinformatics" in event_texts
+              or "биохими" in event_texts or "биоинформат" in event_texts,
               f"Event text: {event_texts[:300]}")
 
         cur.close()

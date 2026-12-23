@@ -52,6 +52,16 @@ MODULE_ALIASES = {
 }
 
 
+def module_aliases(mod):
+    """Aliases for a live Canvas module name, which may be the Russian rendering
+    ("Введение", "Неделя 1") of an English key above."""
+    low = str(mod).strip().lower()
+    for key, aliases in MODULE_ALIASES.items():
+        if low == key.lower() or low in aliases:
+            return aliases
+    return [low]
+
+
 def record(name, passed, detail=""):
     global PASS_COUNT, FAIL_COUNT
     if passed:
@@ -158,7 +168,7 @@ def check_teamly(expected):
     correct = 0
     misses = []
     for mod, cnt in expected.items():
-        aliases = MODULE_ALIASES.get(mod, [mod.lower()])
+        aliases = module_aliases(mod)
         cnt_pat = r"(?<!\d)" + re.escape(str(cnt)) + r"(?!\d)"
         ok = False
         for ln in lines:
@@ -178,7 +188,13 @@ def check_gcal(saturdays):
     print("\n=== Checking Google Calendar Events ===")
     conn = psycopg2.connect(**DB)
     cur = conn.cursor()
-    cur.execute("SELECT summary, start_datetime, end_datetime FROM gcal.events ORDER BY start_datetime")
+    cur.execute("""
+        SELECT summary,
+               ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS start_datetime,
+               ((end_datetime AT TIME ZONE COALESCE(end_timezone, start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS end_datetime
+        FROM gcal.events
+        ORDER BY ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC')
+    """)
     events = cur.fetchall()
     conn.close()
 

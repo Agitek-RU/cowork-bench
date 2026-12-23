@@ -154,7 +154,7 @@ def check_excel(workspace):
             return default
 
         id_i = col_idx(["identifier", "id", "идентиф", "курс"])
-        avg_i = col_idx(["average", "avg", "сред"])
+        avg_i = col_idx(["average", "avg", "mean", "сред"])
         pr_i = col_idx(["pass", "rate", "успеш", "доля", "процент"])
 
         avg_ok = True
@@ -399,9 +399,12 @@ def check_gcal():
     cur = conn.cursor()
 
     cur.execute("""
-        SELECT summary, start_datetime, end_datetime FROM gcal.events
+        SELECT summary,
+               ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS start_datetime,
+               ((end_datetime AT TIME ZONE COALESCE(end_timezone, start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS end_datetime
+        FROM gcal.events
         WHERE lower(summary) LIKE '%%advising%%'
-        ORDER BY start_datetime
+        ORDER BY ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC')
     """)
     events = cur.fetchall()
     check("At least 5 advising events", len(events) >= 5, f"Found {len(events)} events")
@@ -427,7 +430,9 @@ def check_reverse_validation(workspace):
         conn = psycopg2.connect(**DB_CONFIG)
         cur = conn.cursor()
         cur.execute("""
-            SELECT summary, start_datetime, EXTRACT(DOW FROM start_datetime) AS dow
+            SELECT summary,
+                   ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS start_datetime,
+                   EXTRACT(DOW FROM ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC')) AS dow
             FROM gcal.events
             WHERE lower(summary) LIKE '%%advising%%'
         """)

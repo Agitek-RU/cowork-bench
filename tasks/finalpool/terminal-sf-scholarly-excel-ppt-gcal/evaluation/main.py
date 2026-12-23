@@ -292,11 +292,14 @@ def check_gcal():
     cur = conn.cursor()
 
     cur.execute("""
-        SELECT summary, start_datetime, end_datetime, description
+        SELECT summary,
+               ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS start_datetime,
+               ((end_datetime AT TIME ZONE COALESCE(end_timezone, start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS end_datetime,
+               description
         FROM gcal.events
         WHERE lower(summary) LIKE '%%q1%%strategy%%'
            OR lower(summary) LIKE '%%sales%%strategy%%review%%'
-        ORDER BY start_datetime
+        ORDER BY ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC')
     """)
     events = cur.fetchall()
     # CRITICAL: событие создано.
@@ -323,7 +326,8 @@ def check_gcal():
             cur.execute("""
                 SELECT COUNT(*) FROM gcal.events
                 WHERE id != (SELECT id FROM gcal.events WHERE lower(summary) LIKE '%%q1%%strategy%%' OR lower(summary) LIKE '%%sales%%strategy%%review%%' LIMIT 1)
-                  AND start_datetime < %s AND end_datetime > %s
+                  AND ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') < %s
+                  AND ((end_datetime AT TIME ZONE COALESCE(end_timezone, start_timezone, 'UTC')) AT TIME ZONE 'UTC') > %s
             """, (end, start))
             conflicts = cur.fetchone()[0]
         critical("No calendar conflicts", conflicts == 0,
@@ -349,11 +353,11 @@ def check_reverse_validation(workspace):
     try:
         # Check no gcal events on weekends
         cur.execute("""
-            SELECT summary, start_datetime
+            SELECT summary, ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS start_datetime
             FROM gcal.events
             WHERE (lower(summary) LIKE '%%q1%%strategy%%'
                OR lower(summary) LIKE '%%sales%%strategy%%review%%')
-              AND EXTRACT(DOW FROM start_datetime) IN (0, 6)
+              AND EXTRACT(DOW FROM ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC')) IN (0, 6)
         """)
         weekend_events = cur.fetchall()
         check("No strategy review events on weekends", len(weekend_events) == 0,

@@ -60,6 +60,29 @@ def main():
                 (sym, fcf, ocf, capex),
             )
 
+        # Выручка 2024 в общем сиде — это выручка 2025 / 1.087 у всех шести тикеров,
+        # поэтому рост по отчётам о прибылях и убытках (метод из guide.md) у всех
+        # одинаков и Growth_Rank не определён. Задаём выручку 2024 так, чтобы рост
+        # совпал с revenueGrowth из stock_info — по нему построен эталон Scoring.
+        revenue_growth = {
+            "SBER.ME": (3889400119296, 0.175),
+            "GAZP.ME": (9770671013888, -0.19),
+            "LKOH.ME": (7889689772032, -0.169),
+            "TCSG.ME": (613723996160, 0.491),
+            "MGNT.ME": (3509225521152, 0.16),
+            "MTSS.ME": (807186006016, 0.141),
+        }
+        for sym, (revenue_2025, growth) in revenue_growth.items():
+            cur.execute(
+                """
+                UPDATE moex.financial_statements
+                SET data = jsonb_set(data, '{Total Revenue}', to_jsonb(%s::numeric))
+                WHERE symbol = %s AND period_end = '2024-12-31'
+                  AND stmt_type = 'income_stmt' AND freq = 'annual'
+                """,
+                (round(revenue_2025 / (1 + growth), 2), sym),
+            )
+
         # Clear email tables
         cur.execute("DELETE FROM email.attachments")
         cur.execute("DELETE FROM email.sent_log")

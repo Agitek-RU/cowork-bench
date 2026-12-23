@@ -1666,6 +1666,24 @@ def convert_one(
                 ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
             )
             grader_task_data.append(name)
+    # The setup unpacks files/*.tar.gz (or, with no tarball, copies
+    # files/mock_pages/) into tmp/ at run time, and checkers read their
+    # fixture from there (tmp/mock_pages/api/...). Without this, tmp/ is
+    # absent at verify time, or is a committed copy older than what the agent
+    # was served. Ship tmp/ as the setup makes it.
+    tarballs = sorted((source / "files").glob("*.tar.gz"))
+    pages = source / "files" / "mock_pages"
+    if tarballs or pages.is_dir():
+        tmp = target / "tests" / "task_data" / "tmp"
+        shutil.rmtree(tmp, ignore_errors=True)
+        tmp.mkdir(parents=True)
+        for tarball in tarballs:
+            with tarfile.open(tarball, "r:gz") as tar:
+                tar.extractall(tmp, filter="data")
+        if not tarballs:
+            shutil.copytree(pages, tmp / "mock_pages")
+        if "tmp" not in grader_task_data:
+            grader_task_data.append("tmp")
     for name in ("workspace_lifecycle.py", "completion.py"):
         shutil.copy2(NATIVE_DIR / name, env_dir / "lifecycle" / name)
         shutil.copy2(NATIVE_DIR / name, target / "tests" / "verifier" / name)

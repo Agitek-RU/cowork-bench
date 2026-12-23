@@ -99,7 +99,10 @@ def num_close(a, b, tol=1.0):
 
 
 def norm(s):
-    return str(s).strip().lower() if s is not None else ""
+    # The video service writes U+2019 where a title may be typed with "'".
+    if s is None:
+        return ""
+    return " ".join(str(s).replace("\u2019", "'").replace("\u2018", "'").split()).lower()
 
 
 def check_excel(agent_workspace):

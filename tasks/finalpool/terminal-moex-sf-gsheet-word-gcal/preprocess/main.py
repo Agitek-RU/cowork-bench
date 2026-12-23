@@ -40,7 +40,9 @@ def main():
         # Inject conflicting calendar events as offsets from launch_time
         lt = datetime.strptime(args.launch_time or "2026-03-07 10:00:00", "%Y-%m-%d %H:%M:%S")
         def ts(days, hours, minutes=0):
-            return (lt + timedelta(days=days, hours=hours - 10, minutes=minutes)).strftime("%Y-%m-%d %H:%M:%S-05:00")
+            # New York wall-clock time; the insert below resolves it in that zone
+            # (EST or EDT, whichever holds on the day).
+            return (lt + timedelta(days=days, hours=hours - 10, minutes=minutes)).strftime("%Y-%m-%d %H:%M:%S")
         conflict_events = [
             {
                 "summary": "Обзор воронки продаж",
@@ -114,7 +116,9 @@ def main():
             cur.execute(
                 """INSERT INTO gcal.events (summary, description, start_datetime, end_datetime,
                    start_timezone, end_timezone, status)
-                   VALUES (%s, %s, %s, %s, 'America/New_York', 'America/New_York', 'confirmed')""",
+                   VALUES (%s, %s, %s::timestamp AT TIME ZONE 'America/New_York',
+                           %s::timestamp AT TIME ZONE 'America/New_York',
+                           'America/New_York', 'America/New_York', 'confirmed')""",
                 (evt["summary"], evt["description"], evt["start"], evt["end"]))
 
         conn.commit()

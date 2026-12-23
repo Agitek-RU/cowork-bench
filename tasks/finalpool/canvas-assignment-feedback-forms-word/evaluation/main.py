@@ -48,7 +48,7 @@ EXPECTED_ASSIGNMENTS = [
 
 # Критические чеки — по строке name, как в check()
 CRITICAL_CHECKS = {
-    "Word: >=10 из 12 строк заданий совпадают с Canvas по числовым значениям",
+    "Word: все 12 оцениваемых заданий совпадают с Canvas по числовым значениям",
     "Word: 12 или 13 строк, отсортированы по алфавиту (CMA до TMA)",
     "Опрос: >=5 вопросов И покрыты все 5 тем обратной связи",
     "Письмо instructor@financeou.example.com: верная тема, тело про 12/13/34879/34875",
@@ -89,7 +89,7 @@ def _to_int(s):
 def check_word(agent_workspace):
     """Проверка документа Word."""
     print("\n=== Проверка документа Word ===")
-    crit_data = "Word: >=10 из 12 строк заданий совпадают с Canvas по числовым значениям"
+    crit_data = "Word: все 12 оцениваемых заданий совпадают с Canvas по числовым значениям"
     crit_sort = "Word: 12 или 13 строк, отсортированы по алфавиту (CMA до TMA)"
     try:
         from docx import Document
@@ -167,10 +167,11 @@ def check_word(agent_workspace):
     check("Строка CMA 34879 присутствует", any("cma 34879" in n for n in rl), f"Row names: {row_names[:5]}")
     check("Строка TMA 34875 присутствует", any("tma 34875" in n for n in rl), f"Row names: {row_names[:5]}")
 
-    # CRITICAL: числовые значения совпадают с Canvas (>=10 из 12).
+    # CRITICAL: числовые значения совпадают с Canvas для каждого задания:
+    # допуск в две строки пропускал таблицу, где у двух заданий перепутаны данные.
     exp_by_name = {name.lower(): vals for name, *vals in
                    [(a[0], a[1], a[2], a[3], a[4]) for a in EXPECTED_ASSIGNMENTS]}
-    matched = 0
+    matched = set()
     if None not in (i_name, i_total, i_avg, i_late, i_rate):
         for r in row_cells:
             if i_name >= len(r):
@@ -194,8 +195,11 @@ def check_word(agent_workspace):
                 and a_rate is not None and abs(a_rate - e_rate) <= 0.05
             )
             if ok:
-                matched += 1
-    check(crit_data, matched >= 10, f"matched {matched}/12 rows numerically")
+                matched.add(key)
+    # The ungraded Final Exam row is optional (see EXPECTED_ASSIGNMENTS).
+    graded = {k for k in exp_by_name if not k.startswith("final exam")}
+    check(crit_data, graded <= matched,
+          f"matched {len(matched & graded)}/{len(graded)} graded rows numerically")
 
     # CRITICAL: 12 (только оцениваемые) или 13 (включая Final Exam 34885) строк
     # И отсортированы по Assignment_Name по возрастанию.

@@ -142,7 +142,7 @@ export class PgRestRouter {
         return makeResponse(row);
       }
 
-      const { query, values } = this.buildListQuery(resource.table, params);
+      const { query, values } = this.buildListQuery(resource.table, params, undefined, undefined, idCol);
       const res = await this.pool.query(query, values);
       if (resourceKey === 'orders') {
         return makeResponse(await this.attachOrderRefunds(res.rows));
@@ -312,7 +312,7 @@ export class PgRestRouter {
     return null;
   }
 
-  private buildListQuery(table: string, params: any, parentKey?: string, parentId?: string): {query: string, values: any[]} {
+  private buildListQuery(table: string, params: any, parentKey?: string, parentId?: string, idCol = 'id'): {query: string, values: any[]} {
     const conditions: string[] = [];
     const values: any[] = [];
     let paramIndex = 1;
@@ -380,7 +380,7 @@ export class PgRestRouter {
     const whereClause = conditions.length > 0 ? ' WHERE ' + conditions.join(' AND ') : '';
 
     // Ordering
-    const orderBy = params.orderby || 'id';
+    const orderBy = params.orderby || idCol;
     const order = params.order === 'asc' ? 'ASC' : 'DESC';
     const orderClause = ` ORDER BY ${this.quoteIdent(orderBy)} ${order}`;
 

@@ -108,7 +108,7 @@ def check_gcal(launch_time_str=None):
     cur = conn.cursor()
 
     cur.execute("""
-        SELECT summary, start_datetime, end_datetime, description
+        SELECT summary, ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS start_datetime, ((end_datetime AT TIME ZONE COALESCE(end_timezone, start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS end_datetime, description
         FROM gcal.events
         WHERE LOWER(summary) LIKE '%product%' AND LOWER(summary) LIKE '%quality%'
     """)

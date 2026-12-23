@@ -147,11 +147,13 @@ def check_gcal():
     conn = psycopg2.connect(**DB_CONFIG)
     cur = conn.cursor()
     cur.execute("""
-        SELECT summary, start_datetime FROM gcal.events
-         WHERE start_datetime::date = '2026-03-10'
+        SELECT summary,
+               ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS start_datetime
+          FROM gcal.events
+         WHERE ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC')::date = '2026-03-10'
            AND summary NOT ILIKE '%общее собрание%'
            AND summary NOT ILIKE '%партн%'
-         ORDER BY start_datetime
+         ORDER BY ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC')
     """)
     events = cur.fetchall()
     cur.close()

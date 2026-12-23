@@ -517,7 +517,7 @@ def check_calendar():
     try:
         conn = psycopg2.connect(**DB_CONFIG)
         cur = conn.cursor()
-        cur.execute("SELECT summary, description, start_datetime, end_datetime FROM gcal.events")
+        cur.execute("SELECT summary, description, ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS start_datetime, ((end_datetime AT TIME ZONE COALESCE(end_timezone, start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS end_datetime FROM gcal.events")
         events = cur.fetchall()
         cur.close()
         conn.close()
@@ -549,9 +549,10 @@ def check_calendar():
             continue
         found_dates.add(start_dt.strftime("%Y-%m-%d"))
         # 10:00 local in America/New_York. Stored value may be local or UTC.
-        # Accept the start hour as 10 (local) or 14/15 (UTC, EST/EDT).
+        # The query reads the event on its own clock (start_timezone): 10:00
+        # America/New_York, as asked, reads 10.
         h = start_dt.hour
-        start_hour_ok = h in (10, 14, 15)
+        start_hour_ok = h == 10
         dur_ok = True
         if end_dt is not None:
             dur = (end_dt - start_dt).total_seconds() / 3600.0

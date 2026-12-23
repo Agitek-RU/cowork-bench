@@ -300,10 +300,12 @@ def _gcal_events():
     cur = conn.cursor()
     cur.execute(
         """
-        SELECT summary, start_datetime, end_datetime
+        SELECT summary,
+               ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS start_datetime,
+               ((end_datetime AT TIME ZONE COALESCE(end_timezone, start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS end_datetime
         FROM gcal.events
         WHERE summary ILIKE '%options expiry%'
-        ORDER BY start_datetime
+        ORDER BY ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC')
         """
     )
     rows = cur.fetchall()

@@ -337,14 +337,17 @@ def check_gcal():
 
     # Match RU title 'Брифинг инвестиционного комитета за Q4' plus EN fallbacks.
     cur.execute("""
-        SELECT summary, start_datetime, end_datetime, description
+        SELECT summary,
+               ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS start_datetime,
+               ((end_datetime AT TIME ZONE COALESCE(end_timezone, start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS end_datetime,
+               description
         FROM gcal.events
         WHERE lower(summary) LIKE '%%инвестиц%%комитет%%'
            OR lower(summary) LIKE '%%брифинг%%'
            OR lower(summary) LIKE '%%investment%%committee%%'
            OR lower(summary) LIKE '%%q4%%briefing%%'
            OR lower(summary) LIKE '%%committee%%briefing%%'
-        ORDER BY start_datetime
+        ORDER BY ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC')
     """)
     events = cur.fetchall()
     check("Briefing event exists", len(events) >= 1, f"Found {len(events)} matching events")
@@ -365,9 +368,15 @@ def check_gcal():
 
             # CRITICAL: must not overlap any seeded conflict event in that week.
             cur.execute("""
-                SELECT summary, start_datetime, end_datetime FROM gcal.events
-                WHERE id <> (SELECT id FROM gcal.events WHERE start_datetime=%s AND summary=%s LIMIT 1)
-                  AND start_datetime < %s AND end_datetime > %s
+                SELECT summary,
+                       ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS start_datetime,
+                       ((end_datetime AT TIME ZONE COALESCE(end_timezone, start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS end_datetime
+                FROM gcal.events
+                WHERE id <> (SELECT id FROM gcal.events
+                             WHERE ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC')=%s AND summary=%s LIMIT 1)
+                  AND ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') < %s
+                  AND ((end_datetime AT TIME ZONE COALESCE(end_timezone, start_timezone, 'UTC')) AT TIME ZONE 'UTC') > %s
+
             """, (start, summary, end, start))
             conflicts = cur.fetchall()
             overlapping = [c for c in conflicts if c[1] and c[2]

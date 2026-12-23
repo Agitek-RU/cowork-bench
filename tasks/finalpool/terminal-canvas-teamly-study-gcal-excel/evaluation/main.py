@@ -373,9 +373,11 @@ def check_gcal():
 
     # All study-session events.
     cur.execute("""
-        SELECT summary, start_datetime,
-               EXTRACT(DOW FROM start_datetime) AS dow,
-               start_datetime::date AS d
+        SELECT summary,
+               ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS start_datetime,
+               EXTRACT(DOW FROM ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC')) AS dow,
+               ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC')::date AS d
+
         FROM gcal.events
         WHERE lower(summary) LIKE '%%study session%%'
            OR lower(summary) LIKE '%%study%%'

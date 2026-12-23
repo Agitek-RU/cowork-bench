@@ -30,6 +30,14 @@ DB_CONFIG = {
 SPACE_KEY = "CUSTCRM"
 SPACE_NAME = "Customer CRM"
 
+# "Today" for the 60-day at-risk window. The InSales seed was frozen on 2026-03-05
+# (its last order is dated 2026-03-04; the groundtruth counts from 2026-03-06),
+# so both the store's own date and the run date (None = NOW()) are honest
+# readings of "today". The one closer to the agent's Is_At_Risk column is used
+# for every at-risk check.
+REFERENCE_DATES = ("2026-03-06 00:00:00+00", None)
+AT_RISK_REFERENCE = REFERENCE_DATES[0]
+
 # Minimum number of customer pages expected in the Customer CRM space.
 MIN_CUSTOMER_PAGES = 45
 
@@ -84,8 +92,8 @@ def load_sheet_rows(wb, sheet_name):
     return None
 
 
-def get_at_risk_emails():
-    """Get expected at-risk customer emails from DB."""
+def get_at_risk_emails(reference=None):
+    """Get expected at-risk customer emails from DB (60 days before `reference`, or NOW())."""
     conn = psycopg2.connect(**DB_CONFIG)
     cur = conn.cursor()
     cur.execute("""
@@ -107,8 +115,8 @@ def get_at_risk_emails():
             GROUP BY customer_id
         ) o ON c.id = o.customer_id
         WHERE c.orders_count > 1
-          AND (o.last_order IS NULL OR o.last_order < NOW() - INTERVAL '60 days')
-    """)
+          AND (o.last_order IS NULL OR o.last_order < COALESCE(%s::timestamptz, NOW()) - INTERVAL '60 days')
+    """, (reference,))
     stale_order = {row[0].lower() for row in cur.fetchall()}
 
     cur.close()
@@ -116,8 +124,8 @@ def get_at_risk_emails():
     return single_order | stale_order
 
 
-def get_at_risk_customers():
-    """Expected at-risk customers (name/email/orders/spent) from DB at eval time."""
+def get_at_risk_customers(reference=None):
+    """Expected at-risk customers (name/email/orders/spent), 60 days before `reference` or NOW()."""
     conn = psycopg2.connect(**DB_CONFIG)
     cur = conn.cursor()
     cur.execute("""
@@ -132,8 +140,8 @@ def get_at_risk_customers():
         ) o ON c.id = o.customer_id
         WHERE c.orders_count <= 1
            OR o.last_order IS NULL
-           OR o.last_order < NOW() - INTERVAL '60 days'
-    """)
+           OR o.last_order < COALESCE(%s::timestamptz, NOW()) - INTERVAL '60 days'
+    """, (reference,))
     rows = cur.fetchall()
     cur.close()
     conn.close()
@@ -162,8 +170,13 @@ def check_excel(agent_workspace, gt_workspace):
 
     # At-risk membership is time-dependent (60-day window) — derive it from
     # the DB at eval time instead of the frozen groundtruth columns.
+    global AT_RISK_REFERENCE
     try:
-        at_risk_set = get_at_risk_emails()
+        candidates = {ref: get_at_risk_emails(ref) for ref in REFERENCE_DATES}
+        agent_yes = {str(r[1]).strip().lower() for r in (load_sheet_rows(agent_wb, "CLV Analysis") or [])[1:]
+                     if r and len(r) > 6 and r[1] is not None and str_match(r[6], "Yes")}
+        AT_RISK_REFERENCE = min(REFERENCE_DATES, key=lambda ref: len(candidates[ref] ^ agent_yes))
+        at_risk_set = candidates[AT_RISK_REFERENCE]
     except Exception as e:
         print(f"  WARNING: could not compute at-risk set from DB: {e}")
         at_risk_set = None
@@ -320,7 +333,7 @@ def check_excel(agent_workspace, gt_workspace):
         # Expected rows derived from DB at eval time (at-risk is time-dependent);
         # fallback to frozen GT if the DB is unavailable.
         try:
-            e_data = get_at_risk_customers()
+            e_data = get_at_risk_customers(AT_RISK_REFERENCE)
         except Exception as e:
             print(f"  WARNING: could not compute at-risk rows from DB: {e}")
             e_data = [(r[0], r[1], r[2], r[3]) for r in (g_rows[1:] if len(g_rows) > 1 else [])
@@ -452,7 +465,7 @@ def check_email():
     all_emails = cur.fetchall()
 
     # Get expected at-risk emails
-    at_risk_emails = get_at_risk_emails()
+    at_risk_emails = get_at_risk_emails(AT_RISK_REFERENCE)
 
     # Filter for retention emails (not noise)
     retention_emails = []

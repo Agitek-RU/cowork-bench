@@ -10,6 +10,7 @@ and the Teamly tracker carries per-paper Category/Source. Any critical failure
 import argparse
 import json
 import os
+import re
 import sys
 
 import openpyxl
@@ -265,14 +266,18 @@ def check_teamly():
     cat_ok_ids = set()
     for title, body in pages:
         blob = (str(title) + " " + str(body)).lower()
-        for pid, anchor in title_anchors.items():
-            if pid in blob or anchor in blob:
-                matched_ids.add(pid)
-                if expected_cat[pid] in blob:
-                    cat_ok_ids.add(pid)
-                if "both" in blob:
-                    src_ok_ids.add(pid)
-                break
+        # The paper id decides first; a title anchor is matched as whole words
+        # only, so "bert" does not match the T5 author "Roberts".
+        pid = next((p for p in title_anchors if p in blob), None)
+        if pid is None:
+            pid = next((p for p, anchor in title_anchors.items()
+                        if re.search(r"\b" + re.escape(anchor) + r"\b", blob)), None)
+        if pid is not None:
+            matched_ids.add(pid)
+            if expected_cat[pid] in blob:
+                cat_ok_ids.add(pid)
+            if "both" in blob:
+                src_ok_ids.add(pid)
 
     check("Teamly has >= 6 paper pages", len(matched_ids) >= 6,
           f"Matched paper ids: {sorted(matched_ids)} across {len(pages)} pages")

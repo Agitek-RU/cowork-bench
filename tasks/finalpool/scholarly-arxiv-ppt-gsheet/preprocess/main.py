@@ -98,6 +98,9 @@ def clear_schemas(conn):
         cur.execute("DELETE FROM gsheet.spreadsheets")
         cur.execute("DELETE FROM email.messages")
         cur.execute("DELETE FROM scholarly.arxiv_papers")
+        # The seed's Google Scholar papers include on-topic reasoning papers
+        # outside the injected set the checker counts.
+        cur.execute("DELETE FROM scholarly.scholar_papers")
         cur.execute("DELETE FROM arxiv.papers")
     conn.commit()
     print("[preprocess] Cleared gsheet, email, scholarly, arxiv schemas")

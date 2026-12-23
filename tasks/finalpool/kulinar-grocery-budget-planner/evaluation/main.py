@@ -266,7 +266,7 @@ def check_calendar():
     conn = psycopg2.connect(**DB_CONFIG)
     cur = conn.cursor()
 
-    cur.execute("SELECT id, summary, start_datetime, end_datetime, description FROM gcal.events")
+    cur.execute("SELECT id, summary, ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS start_datetime, ((end_datetime AT TIME ZONE COALESCE(end_timezone, start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS end_datetime, description FROM gcal.events")
     events = cur.fetchall()
     record("Calendar events created", len(events) >= 2, f"Found {len(events)}")
 
@@ -277,20 +277,16 @@ def check_calendar():
 
     # CRITICAL: exactly the two required grocery trips with correct dates/times.
     # Trip 1: 2026-03-14 10:00, 1h.  Trip 2: 2026-03-18 17:00, 1h.
-    # start_datetime is timestamptz; psycopg2 returns it tz-aware. The calendar MCC
-    # converts a naive local time + IANA timeZone (e.g. Europe/Moscow, UTC+3) to UTC
-    # on write, so 10:00 MSK is stored as 07:00Z. Normalize to UTC and accept the
-    # literal hour OR its Europe/Moscow-UTC equivalent (local - 3h). Both 10:00 and
-    # 17:00 MSK stay on the same calendar day in UTC, so the date stays comparable.
+    # The query reads each event on its own clock (start_timezone), so the
+    # hour asked for is the hour stored.
     def find_event(date_str, hour):
-        utc_equiv = (hour - 3) % 24
         for e in events:
             sdt = e[2]
             if sdt is None:
                 continue
             if sdt.tzinfo is not None:
                 sdt = sdt.astimezone(timezone.utc).replace(tzinfo=None)
-            if str(sdt.date()) == date_str and sdt.hour in (hour, utc_equiv):
+            if str(sdt.date()) == date_str and sdt.hour == hour:
                 return e
         return None
 

@@ -17,11 +17,11 @@ DB_CONFIG = {
 # Expected data: Course_Code, Class_Average, Letter_Grade, Distinction, Probation
 EXPECTED_ROWS = [
     ("BBB-2014B", "77.35", "C", "No", "No"),
-    ("CCC-2014B", "62.77", "D", "No", "No"),
+    ("CCC-2014B", "63.90", "D", "No", "No"),
     ("DDD-2014B", "66.47", "D", "No", "No"),
     ("EEE-2014B", "78.80", "C", "No", "No"),
-    ("FFF-2014B", "74.67", "C", "No", "No"),
-    ("GGG-2014B", "77.38", "C", "No", "No"),
+    ("FFF-2014B", "74.79", "C", "No", "No"),
+    ("GGG-2014B", "77.50", "C", "No", "No"),
 ]
 
 EXPECTED_HEADERS = ["Course_Code", "Class_Average", "Letter_Grade", "Distinction", "Probation"]

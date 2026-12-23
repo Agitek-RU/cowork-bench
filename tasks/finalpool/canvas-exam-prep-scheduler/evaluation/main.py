@@ -10,7 +10,9 @@
 import argparse
 import json
 import os
+import re
 import sys
+from decimal import Decimal, ROUND_HALF_UP
 
 import openpyxl
 import psycopg2
@@ -175,6 +177,10 @@ def check_excel(agent_workspace, expected, below_thr, courses_needing):
         # СЕМАНТИКА (критично): по одной строке на каждый нужный курс,
         # дата ISO >= 2026-03-16 и будний день, время — дневной слот 16:00.
         import datetime as _dt
+        # Course, Topic, Date, Time, Room — the order the task gives.
+        header = [str(c).strip().lower() if c is not None else "" for c in (rs_rows[0] if rs_rows else [])]
+        date_i = header.index("date") if "date" in header else 2
+        time_i = header.index("time") if "time" in header else 3
         sched_courses = set()
         date_ok = True
         time_ok = True
@@ -182,8 +188,8 @@ def check_excel(agent_workspace, expected, below_thr, courses_needing):
             if not row or not row[0]:
                 continue
             sched_courses.add(str(row[0]).strip().lower())
-            dval = row[3] if len(row) > 3 else None
-            tval = row[4] if len(row) > 4 else None
+            dval = row[date_i] if len(row) > date_i else None
+            tval = row[time_i] if len(row) > time_i else None
             d = None
             if isinstance(dval, _dt.datetime):
                 d = dval.date()
@@ -240,7 +246,8 @@ def check_calendar(courses_needing, below_avgs_by_course):
         conn = psycopg2.connect(**DB_CONFIG)
         cur = conn.cursor()
         cur.execute("""
-            SELECT summary, COALESCE(description, ''), start_datetime
+            SELECT summary, COALESCE(description, ''),
+                   ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS start_datetime
             FROM gcal.events
             WHERE summary ILIKE '%%review%%' OR summary ILIKE '%%разбор%%'
                OR summary ILIKE '%%quiz%%' OR summary ILIKE '%%повтор%%'
@@ -279,9 +286,14 @@ def check_calendar(courses_needing, below_avgs_by_course):
             cands.add(str(int(round(float(avg)))))
             cands.add(f"{float(avg):.1f}")
             cands.add(f"{float(avg):.1f}".replace(".", ","))
+        # A score written more precisely than the 1-decimal DB value (75.48
+        # for 75.5) is the same score.
+        rounded = {Decimal(str(avg)).quantize(Decimal("0.1"), ROUND_HALF_UP) for avg in avgs}
         for _s, desc, _d in matched:
             d = desc or ""
-            if any(c in d for c in cands):
+            written = {Decimal(n.replace(",", ".")).quantize(Decimal("0.1"), ROUND_HALF_UP)
+                       for n in re.findall(r"(?<![\d.,])\d+(?:[.,]\d+)?", d)}
+            if any(c in d for c in cands) or rounded & written:
                 desc_score_ok += 1
                 break
     check("Calendar: события на нужные курсы с упоминанием среднего балла",

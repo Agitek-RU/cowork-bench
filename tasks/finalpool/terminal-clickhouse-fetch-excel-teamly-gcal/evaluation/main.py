@@ -271,11 +271,15 @@ def check_gcal():
         return
 
     cur.execute("""
-        SELECT summary, start_datetime, end_datetime FROM gcal.events
+        SELECT summary,
+               ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS start_datetime,
+               ((end_datetime AT TIME ZONE COALESCE(end_timezone, start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS end_datetime
+        FROM gcal.events
         WHERE lower(summary) LIKE '%%sla%%review%%'
            OR lower(summary) LIKE '%%monthly%%sla%%'
            OR (lower(summary) LIKE '%%sla%%' AND (lower(summary) LIKE '%%review%%' OR lower(summary) LIKE '%%обзор%%'))
-        ORDER BY start_datetime
+        ORDER BY ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC')
+
     """)
     events = cur.fetchall()
     check("At least 3 SLA review events", len(events) >= 3, f"Found {len(events)} events")

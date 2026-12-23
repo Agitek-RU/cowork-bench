@@ -1,7 +1,10 @@
 """
 Скрипт предобработки для задачи canvas-quiz-analysis-gsheet-email.
 Идемпотентно очищает данные Google Sheets и почты. Canvas — общая
-read-only фикстура (источник данных), не модифицируется и не пересевается.
+read-only фикстура (источник данных) с одной правкой: сид хранит баллы попыток
+тестов по шкале 0–100, а у части тестов points_possible равен 1–8, отчего
+«60 % от максимально возможного балла» теряет смысл. Таким тестам
+points_possible ставится 100 — шкала, в которой записаны баллы.
 Ответы (таблица/документ/письмо) НЕ пред-засеваются — их создаёт агент.
 """
 import os
@@ -27,6 +30,14 @@ def main():
     cur = conn.cursor()
 
     try:
+        cur.execute("""
+            UPDATE canvas.quizzes q SET points_possible = 100
+            WHERE q.points_possible < 100
+              AND EXISTS (SELECT 1 FROM canvas.quiz_submissions s
+                          WHERE s.quiz_id = q.id AND s.score > q.points_possible)
+        """)
+        print(f"[preprocess] points_possible = 100 для тестов со шкалой 0–100: {cur.rowcount}.")
+
         # Идемпотентно очищаем данные Google Sheets
         cur.execute("DELETE FROM gsheet.cells")
         cur.execute("DELETE FROM gsheet.sheets")

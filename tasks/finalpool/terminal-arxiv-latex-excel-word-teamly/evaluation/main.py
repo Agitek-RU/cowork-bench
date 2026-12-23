@@ -33,12 +33,14 @@ EXPECTED = {
     "2010.11929": {"year": 2020, "cat": "cs.CV", "author": "dosovitskiy"},
     "2301.07041": {"year": 2023, "cat": "cs.LG", "author": "kaplan"},
 }
-# Noise papers that MUST be filtered out of the catalog.
-NOISE_IDS = {"1901.02860", "2002.05709", "2106.09685"}
+# Noise papers that MUST be filtered out of the catalog. LoRA (2106.09685) is not
+# noise: it adapts transformer attention layers, so cataloguing it is right too;
+# it is neither required nor forbidden.
+NOISE_IDS = {"1901.02860", "2002.05709"}
 
 # Critical checks: any failure => overall FAIL regardless of accuracy.
 CRITICAL_CHECKS = {
-    "Paper_Catalog: 5 transformer IDs present and 3 noise IDs absent",
+    "Paper_Catalog: 5 transformer IDs present and 2 noise IDs absent",
     "Paper_Catalog: Year matches source for all 5 papers",
     "Paper_Catalog: Primary_Category matches source for all 5 papers",
     "Paper_Catalog: Authors holds correct first-author last name",
@@ -86,7 +88,7 @@ def check_excel(agent_workspace, groundtruth_workspace):
     check("Excel file exists", exists, agent_file)
     if not exists:
         # mark dependent critical checks failed
-        check("Paper_Catalog: 5 transformer IDs present and 3 noise IDs absent", False, "no excel")
+        check("Paper_Catalog: 5 transformer IDs present and 2 noise IDs absent", False, "no excel")
         check("Paper_Catalog: Year matches source for all 5 papers", False, "no excel")
         check("Paper_Catalog: Primary_Category matches source for all 5 papers", False, "no excel")
         check("Paper_Catalog: Authors holds correct first-author last name", False, "no excel")
@@ -122,10 +124,10 @@ def check_excel(agent_workspace, groundtruth_workspace):
                 a_lookup[str(r[id_i]).strip()] = r
         a_ids = set(a_lookup.keys())
 
-        # CRITICAL: 5 expected present, 3 noise absent.
+        # CRITICAL: 5 expected present, noise absent.
         present_ok = all(eid in a_ids for eid in EXPECTED)
         noise_ok = all(nid not in a_ids for nid in NOISE_IDS)
-        check("Paper_Catalog: 5 transformer IDs present and 3 noise IDs absent",
+        check("Paper_Catalog: 5 transformer IDs present and 2 noise IDs absent",
               present_ok and noise_ok,
               f"present={present_ok}, noise_absent={noise_ok}, ids={sorted(a_ids)}")
 
@@ -161,7 +163,7 @@ def check_excel(agent_workspace, groundtruth_workspace):
         check("Paper_Catalog: Authors holds correct first-author last name", auth_ok,
               "author mismatch")
     else:
-        check("Paper_Catalog: 5 transformer IDs present and 3 noise IDs absent", False, "no sheet")
+        check("Paper_Catalog: 5 transformer IDs present and 2 noise IDs absent", False, "no sheet")
         check("Paper_Catalog: Year matches source for all 5 papers", False, "no sheet")
         check("Paper_Catalog: Primary_Category matches source for all 5 papers", False, "no sheet")
         check("Paper_Catalog: Authors holds correct first-author last name", False, "no sheet")

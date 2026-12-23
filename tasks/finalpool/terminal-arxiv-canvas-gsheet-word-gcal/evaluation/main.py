@@ -232,9 +232,13 @@ def check_gcal(launch_time=None):
         conn = psycopg2.connect(**DB_CONFIG)
         cur = conn.cursor()
 
+        # Times are read on the event's own clock (its start_timezone; UTC when none
+        # was given): "10:00" in the task is 10:00 wherever the event was created.
         # The required new event titles are kept in English in task.md, but accept RU variants too.
         # Check for Curriculum Review Meeting (~+14d at 10:00, 2h).
-        cur.execute("""SELECT summary, start_datetime, description FROM gcal.events
+        cur.execute("""SELECT summary,
+                              ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS start_datetime,
+                              description FROM gcal.events
                        WHERE summary ILIKE '%curriculum%review%meeting%'
                           OR (summary ILIKE '%пересмотр%' AND summary ILIKE '%учебн%')
                           OR summary ILIKE '%curriculum review%'""")
@@ -255,7 +259,9 @@ def check_gcal(launch_time=None):
                   f"start={rows[0][1]}, expected ~{(lt + timedelta(days=14)).date()} 10:00")
 
         # Check for Faculty Workshop (~+21d at 13:00, 3h).
-        cur.execute("""SELECT summary, start_datetime, description FROM gcal.events
+        cur.execute("""SELECT summary,
+                              ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS start_datetime,
+                              description FROM gcal.events
                        WHERE summary ILIKE '%faculty%workshop%'
                           OR (summary ILIKE '%семинар%' AND summary ILIKE '%преподавател%')
                           OR summary ILIKE '%workshop%new%topic%'""")

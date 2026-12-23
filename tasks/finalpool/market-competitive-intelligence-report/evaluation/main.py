@@ -109,10 +109,22 @@ def check_clickhouse():
         cnt = cur.fetchone()[0]
         record("ClickHouse table has all 5 competitors", cnt >= 5, f"got {cnt} rows")
 
+        # The ClickHouse server emulates Snowflake over PostgreSQL, which folds
+        # an unquoted column name to lower case where Snowflake folds it to
+        # upper: `CREATE TABLE … (COMPETITOR …)` as the task asks is stored as
+        # "competitor". Find each column whatever case it was stored in.
         cur.execute(
-            f'SELECT "COMPETITOR", "MONTHLY_PRICE_RUB", "FEATURE_COUNT", '
-            f'"PRICE_PER_FEATURE_RUB" FROM {AGENT_TABLE}'
+            "SELECT column_name FROM information_schema.columns "
+            "WHERE table_schema = 'sf_data' "
+            "AND table_name = 'MARKET_INTEL__PUBLIC__COMPETITORS'"
         )
+        stored = {c.upper(): c for (c,) in cur.fetchall()}
+        cols = ", ".join(
+            '"%s"' % stored.get(n, n)
+            for n in ("COMPETITOR", "MONTHLY_PRICE_RUB", "FEATURE_COUNT",
+                      "PRICE_PER_FEATURE_RUB")
+        )
+        cur.execute(f"SELECT {cols} FROM {AGENT_TABLE}")
         rows = cur.fetchall()
         by_name = {str(r[0]).strip(): r for r in rows}
 

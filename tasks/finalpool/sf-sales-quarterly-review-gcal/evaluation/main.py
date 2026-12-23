@@ -188,14 +188,17 @@ def check_gcal():
         conn = psycopg2.connect(**DB)
         cur = conn.cursor()
         cur.execute("""
-            SELECT id, summary, start_datetime, end_datetime
+            SELECT id, summary,
+                   ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS start_datetime,
+                   ((end_datetime AT TIME ZONE COALESCE(end_timezone, start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS end_datetime
             FROM gcal.events
             WHERE (LOWER(summary) LIKE '%planning%'
                    OR LOWER(summary) LIKE '%sales%'
                    OR LOWER(summary) LIKE '%планир%'
                    OR LOWER(summary) LIKE '%продаж%')
-              AND start_datetime >= '2026-01-01T00:00:00'
-            ORDER BY start_datetime
+              AND ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') >= '2026-01-01T00:00:00'
+            ORDER BY ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC')
+
         """)
         events = cur.fetchall()
         cur.close()

@@ -105,7 +105,7 @@ def get_expected_data():
 
 
 def _slide_texts(prs):
-    """Return list of per-slide text blobs (joined paragraphs)."""
+    """Return list of per-slide text blobs (joined paragraphs and table rows)."""
     out = []
     for slide in prs.slides:
         texts = []
@@ -113,6 +113,9 @@ def _slide_texts(prs):
             if shape.has_text_frame:
                 for p in shape.text_frame.paragraphs:
                     texts.append(p.text)
+            if shape.has_table:
+                for row in shape.table.rows:
+                    texts.append(" | ".join(cell.text for cell in row.cells))
         out.append("\n".join(texts))
     return out
 

@@ -58,6 +58,7 @@ CRITICAL_CHECKS = {
     "Department Analysis Low_Education_Pct matches the live warehouse share for priority depts",
     "Estimated_Cost/Total_Cost equals cost_per_attendee x low-education headcount for priority depts",
     "Three GCal training events exist on 2026-05-04, 2026-05-11, 2026-05-18",
+    "Email to department-managers with training subject sent",
 }
 
 
@@ -372,10 +373,10 @@ def check_gcal():
         conn = psycopg2.connect(**DB_CONFIG)
         cur = conn.cursor()
         cur.execute("""
-            SELECT summary, start_datetime::date
+            SELECT summary, ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC')::date
             FROM gcal.events
             WHERE summary ILIKE '%training%'
-            ORDER BY start_datetime
+            ORDER BY ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC')
         """)
         rows = cur.fetchall()
         cur.close()

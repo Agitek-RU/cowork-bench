@@ -318,7 +318,9 @@ def check_gcal():
 
         # CRITICAL: events on weekdays only.
         cur.execute(f"""
-            SELECT start_datetime, EXTRACT(DOW FROM start_datetime) as dow
+            SELECT ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS start_datetime,
+                   EXTRACT(DOW FROM ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC')) as dow
+
             FROM gcal.events WHERE {GRADING_EVENT_FILTER}
         """)
         rows = cur.fetchall()

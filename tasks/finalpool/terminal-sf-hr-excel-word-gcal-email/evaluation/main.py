@@ -23,8 +23,9 @@ Checks:
 import argparse
 import json
 import os
+import re
 import sys
-from datetime import datetime
+from datetime import datetime, timezone
 
 import openpyxl
 import psycopg2
@@ -269,7 +270,8 @@ def check_word(workspace, exp):
 
 def _parse_dt(v):
     if isinstance(v, datetime):
-        return v
+        # Naive UTC, as the window bounds below are.
+        return v.astimezone(timezone.utc).replace(tzinfo=None) if v.tzinfo else v
     try:
         return datetime.fromisoformat(str(v).replace("Z", "").strip()[:19])
     except Exception:
@@ -281,7 +283,11 @@ def check_gcal(exp):
     conn = psycopg2.connect(**DB_CONFIG)
     cur = conn.cursor()
     try:
-        cur.execute("SELECT summary, description, start_datetime, end_datetime FROM gcal.events ORDER BY start_datetime")
+        cur.execute("""SELECT summary, description,
+                   ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS start_datetime,
+                   ((end_datetime AT TIME ZONE COALESCE(end_timezone, start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS end_datetime
+            FROM gcal.events
+            ORDER BY ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC')""")
         events = cur.fetchall()
         review_events = [e for e in events
                          if "performance review" in str(e[0]).lower()
@@ -336,6 +342,16 @@ def check_gcal(exp):
         conn.close()
 
 
+def _integers(text):
+    """Whole numbers written in text, digit grouping by comma, dot or space
+    (NBSP, narrow NBSP included) read as one number: "2,553", "2 553" -> 2553;
+    a decimal such as "805,20" is not a whole number."""
+    pattern = (r"(?<![\d.,])"
+               r"(?:\d{1,3}(?:([,. \u00a0\u202f])\d{3}(?:\1\d{3})*)?(?![,. \u00a0\u202f]\d{3}(?!\d))|\d{4,})"
+               r"(?!\d|[.,]\d)")
+    return {int(re.sub(r"\D", "", m.group(0))) for m in re.finditer(pattern, text)}
+
+
 def check_email(exp):
     print("\n=== Check 4: Email to HR Leadership ===")
     conn = psycopg2.connect(**DB_CONFIG)
@@ -387,8 +403,9 @@ def check_email(exp):
             avg_str = f"{exp['overall_avg']:.2f}"
             avg_str1 = f"{round(exp['overall_avg'], 1)}"
             under_str = str(exp["total_under"])
-            avg_ok = avg_str in body or avg_str1 in body
-            under_ok = under_str in body
+            avg_ok = any(a in body for a in (avg_str, avg_str1,
+                                              avg_str.replace(".", ","), avg_str1.replace(".", ",")))
+            under_ok = exp["total_under"] in _integers(body)
             check("Email body contains correct overall avg rating",
                   avg_ok, f"Looked for {avg_str} / {avg_str1} in body", critical=True)
             check("Email body contains correct underperformer count",

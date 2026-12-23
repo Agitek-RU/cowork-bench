@@ -279,8 +279,9 @@ def check_gcal(launch_time):
             noon_hour_ok.append(False)
             continue
         # "полдень" is timezone-unspecified in task.md: noon counts in the event's
-        # OWN declared zone (start_timezone), falling back to Europe/Moscow.
-        tzname = e[4] if len(e) > 4 and e[4] else "Europe/Moscow"
+        # OWN declared zone (start_timezone); an event given without a zone
+        # was stored as written, i.e. as UTC.
+        tzname = e[4] if len(e) > 4 and e[4] else "UTC"
         try:
             from zoneinfo import ZoneInfo
             local = sdt.astimezone(ZoneInfo(tzname)) if sdt.tzinfo else sdt

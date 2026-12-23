@@ -237,7 +237,7 @@ def check_calendar(dish_names):
 
     cur = conn.cursor()
     cur.execute("""
-        SELECT summary, description, start_datetime, end_datetime, location
+        SELECT summary, description, ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS start_datetime, ((end_datetime AT TIME ZONE COALESCE(end_timezone, start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS end_datetime, location
         FROM gcal.events
         WHERE LOWER(summary) LIKE '%%cooking%%'
            OR LOWER(summary) LIKE '%%lunch%%'

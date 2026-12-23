@@ -202,10 +202,13 @@ def check_gcal():
 
         if count > 0:
             cur.execute("""
-                SELECT summary, start_datetime, end_datetime, description
+                SELECT summary,
+                       ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS start_datetime,
+                       ((end_datetime AT TIME ZONE COALESCE(end_timezone, start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS end_datetime,
+                       description
                 FROM gcal.events
                 WHERE LOWER(summary) LIKE '%food festival prep%'
-                ORDER BY start_datetime
+                ORDER BY ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC')
             """)
             events = cur.fetchall()
 
@@ -266,9 +269,10 @@ def check_reverse_validation(workspace):
         cur.execute("""
             SELECT COUNT(*) FROM gcal.events
             WHERE LOWER(summary) LIKE '%%food festival prep%%'
-              AND (EXTRACT(MONTH FROM start_datetime) != 3
-                   OR EXTRACT(DAY FROM start_datetime) < 9
-                   OR EXTRACT(DAY FROM start_datetime) > 13)
+              AND (EXTRACT(MONTH FROM ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC')) != 3
+                   OR EXTRACT(DAY FROM ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC')) < 9
+                   OR EXTRACT(DAY FROM ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC')) > 13)
+
         """)
         bad_events = cur.fetchone()[0]
         check("No food festival prep events outside March 9-13", bad_events == 0,

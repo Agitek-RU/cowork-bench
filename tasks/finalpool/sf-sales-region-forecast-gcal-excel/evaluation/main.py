@@ -167,7 +167,8 @@ def main():
             SELECT COUNT(*) FROM gcal.events
             WHERE (LOWER(summary) LIKE '%forecast%' OR LOWER(summary) LIKE '%quarterly%'
                    OR LOWER(summary) LIKE '%прогноз%' OR LOWER(summary) LIKE '%квартал%')
-            AND start_datetime::date = '2026-03-31'
+            AND ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC')::date = '2026-03-31'
+
         """)
         count = cur.fetchone()[0]
         check(count > 0,

@@ -101,9 +101,13 @@ def check_gcal(launch_time_str=None):
     # Title may be English ("Regional Sales Review Meeting") or Russian
     # ("Региональный обзор продаж") -> match RU+EN substrings.
     cur.execute("""
-        SELECT summary, start_datetime, end_datetime, description
+        SELECT summary,
+               ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS start_datetime,
+               ((end_datetime AT TIME ZONE COALESCE(end_timezone, start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS end_datetime,
+               description
         FROM gcal.events
         WHERE (LOWER(summary) LIKE '%regional%' OR LOWER(summary) LIKE '%региональн%')
+
           AND (LOWER(summary) LIKE '%sales%' OR LOWER(summary) LIKE '%продаж%')
     """)
     events = cur.fetchall()

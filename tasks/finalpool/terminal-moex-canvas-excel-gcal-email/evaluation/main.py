@@ -156,7 +156,9 @@ def get_injected_conflicts():
         conn = psycopg2.connect(**DB)
         cur = conn.cursor()
         cur.execute("""
-            SELECT start_datetime, end_datetime FROM gcal.events
+            SELECT ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS start_datetime,
+                   ((end_datetime AT TIME ZONE COALESCE(end_timezone, start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS end_datetime
+            FROM gcal.events
             WHERE summary IN ('Заседание учёного совета', 'Бюджетный комитет кафедры')
         """)
         conflicts = cur.fetchall()
@@ -331,12 +333,14 @@ def check_calendar():
         conn = psycopg2.connect(**DB)
         cur = conn.cursor()
         cur.execute("""
-            SELECT summary, description, start_datetime, end_datetime
+            SELECT summary, description,
+                   ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS start_datetime,
+                   ((end_datetime AT TIME ZONE COALESCE(end_timezone, start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS end_datetime
             FROM gcal.events
             WHERE lower(summary) LIKE '%%intro%%market%%'
                OR lower(summary) LIKE '%%portfolio%%basic%%'
                OR lower(summary) LIKE '%%risk%%manage%%'
-            ORDER BY start_datetime
+            ORDER BY ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC')
         """)
         workshops = cur.fetchall()
         cur.close()

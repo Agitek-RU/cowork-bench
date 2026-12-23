@@ -18,9 +18,9 @@ FAIL_COUNT = 0
 CRITICAL_FAILED = []
 
 # RU<->EN region equivalence. ClickHouse central map (db/zzz_clickhouse_after_init.sql)
-# russifies sf_data CUSTOMERS.REGION, so a russified agent writes RU region names into
-# DW_Summary, while the frozen English groundtruth Excel still has English region literals.
-# Accept both forms when matching region text.
+# russifies sf_data CUSTOMERS.REGION, so the agent writes RU region names into DW_Summary
+# (the groundtruth Excel holds them as stored, computed from the seed). Accept the English
+# form too when matching region text.
 REGION_EQUIV = {
     "asia pacific": "азиатско-тихоокеанский регион",
     "europe": "европа",

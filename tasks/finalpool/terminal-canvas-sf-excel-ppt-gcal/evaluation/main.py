@@ -202,7 +202,7 @@ def check_reverse_validation(workspace):
         cur.execute("""
             SELECT COUNT(*) FROM gcal.events
             WHERE lower(summary) LIKE '%%advisory%%'
-              AND EXTRACT(DOW FROM start_datetime) IN (0, 6)
+              AND EXTRACT(DOW FROM ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC')) IN (0, 6)
         """)
         weekend_count = cur.fetchone()[0]
         check("No advisory events on weekends", weekend_count == 0,
@@ -355,10 +355,11 @@ def critical_checks(workspace):
         conn = psycopg2.connect(**DB_CONFIG)
         cur = conn.cursor()
         cur.execute("""
-            SELECT start_datetime, end_datetime
+            SELECT ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS start_datetime,
+                   ((end_datetime AT TIME ZONE COALESCE(end_timezone, start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS end_datetime
             FROM gcal.events
             WHERE lower(summary) LIKE '%%advisory%%'
-            ORDER BY start_datetime
+            ORDER BY ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC')
         """)
         ev = cur.fetchall()
         # expected (start, duration_hours)
@@ -381,7 +382,7 @@ def critical_checks(workspace):
         cur.execute("""
             SELECT COUNT(*) FROM gcal.events
             WHERE lower(summary) LIKE '%%advisory%%'
-              AND EXTRACT(DOW FROM start_datetime) IN (0, 6)
+              AND EXTRACT(DOW FROM ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC')) IN (0, 6)
         """)
         weekend = cur.fetchone()[0]
         ok = len(ev) == 3 and all_slots and weekend == 0

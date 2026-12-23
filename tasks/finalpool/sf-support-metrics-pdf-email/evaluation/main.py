@@ -140,7 +140,10 @@ def main():
           f"expected {total_tickets}", critical=True)
 
     # --- CRITICAL: every LIVE ISSUE_TYPE value (russified) appears in PDF ---
-    missing_issue = [r[0] for r in issue_types if str(r[0]).lower() not in text]
+    # A table cell may wrap a multi-word value onto several lines.
+    flat_text = " ".join(text.split())
+    missing_issue = [r[0] for r in issue_types
+                     if " ".join(str(r[0]).lower().split()) not in flat_text]
     check("PDF contains all DB ISSUE_TYPE values (live, russified)",
           not missing_issue,
           f"missing: {missing_issue}", critical=True)

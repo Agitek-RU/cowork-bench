@@ -298,10 +298,10 @@ def check_gcal():
         )
         cur = conn.cursor()
         cur.execute("""
-            SELECT summary, start_datetime::date, description
+            SELECT summary, ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC')::date, description
             FROM gcal.events
             WHERE LOWER(summary) LIKE '%stress test%'
-            ORDER BY start_datetime
+            ORDER BY ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC')
         """)
         rows = cur.fetchall()
         cur.close()

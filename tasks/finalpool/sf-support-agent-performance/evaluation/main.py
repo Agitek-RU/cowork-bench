@@ -181,11 +181,18 @@ def main():
             total_tickets = sum(t for _, t, _ in tickets)
 
             # CRITICAL: Top_Agent consistent with the agent's own max-tickets row
+            # A tie at the top accepts any tied agent; when no agent handled a
+            # ticket (RESOLVER is empty in the seed), there is no top agent and a
+            # "none" marker is the honest answer.
             if tickets:
-                top_name = max(tickets, key=lambda x: x[1])[0]
+                top_count = max(t for _, t, _ in tickets)
+                top_names = [n for n, t, _ in tickets if t == top_count]
+                reported = metrics.get("Top_Agent")
+                no_top = top_count == 0 and str(reported).strip().lower() in (
+                    "n/a", "na", "none", "-", "—", "нет", "нет данных")
                 record("Top_Agent matches max Tickets_Handled in sheet",
-                       str_match(metrics.get("Top_Agent"), top_name),
-                       f"{metrics.get('Top_Agent')} vs {top_name}", critical=True)
+                       no_top or any(str_match(reported, n) for n in top_names),
+                       f"{reported} vs {top_names}", critical=True)
 
             # Total_Tickets internally consistent with per-agent sum
             record("Total_Tickets == sum of per-agent Tickets_Handled",

@@ -328,7 +328,11 @@ def check_gcal(launch_time):
             from datetime import datetime
             launch_dt = datetime.strptime(launch_time, "%Y-%m-%d %H:%M:%S")
 
-        cur.execute("SELECT summary, description, start_datetime FROM gcal.events ORDER BY start_datetime")
+        cur.execute("SELECT summary, description, "
+                    "((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS start_datetime "
+                    "FROM gcal.events "
+                    "ORDER BY ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC')")
+
         events = cur.fetchall()
         summaries = [str(e[0]).lower() for e in events]
 

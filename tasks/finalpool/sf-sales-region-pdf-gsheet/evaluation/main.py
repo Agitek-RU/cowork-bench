@@ -1,6 +1,7 @@
 """Evaluation for sf-sales-region-pdf-gsheet."""
 import argparse
 import os
+import re
 import sys
 
 import psycopg2
@@ -45,6 +46,31 @@ def num_close(a, b, tol=1.0):
         return abs(float(a) - float(b)) <= tol
     except (TypeError, ValueError):
         return str(a).strip().lower() == str(b).strip().lower()
+
+
+# Thousands separators a report may use: comma, space, NBSP, narrow NBSP.
+_GROUP_SEPS = (",", " ", "\u00a0", "\u202f")
+
+
+def number_in_text(value, text, decimals=0):
+    """True if `value` appears in `text` as a whole number: with or without digit
+    grouping (comma or a space as the thousands separator) and with a dot or a
+    comma as the decimal mark. "1 449 805,20" is never read as 144980520."""
+    whole, _, frac = f"{abs(float(value)):.{decimals}f}".partition(".")
+    groups = []
+    while len(whole) > 3:
+        groups.insert(0, whole[-3:])
+        whole = whole[:-3]
+    groups.insert(0, whole)
+    sign = "-" if float(value) < 0 else ""
+    for dec in ((".", ",") if frac else ("",)):
+        for sep in ("",) + _GROUP_SEPS:
+            if sep and (sep == dec or len(groups) == 1):
+                continue
+            form = sign + sep.join(groups) + (dec + frac if frac else "")
+            if re.search(r"(?<!\d)(?<!\d[.,])" + re.escape(form) + r"(?![.,\u00a0\u202f]?\d)", text):
+                return True
+    return False
 
 
 def extract_pdf_text(path):
@@ -146,7 +172,7 @@ def main():
     # --- CRITICAL: per-region delivered-order COUNT appears in PDF ---
     for r in db_regions:
         region_name, order_count = str(r[0]), str(r[1])
-        if order_count not in text:
+        if not number_in_text(order_count, text):
             msg = f"PDF missing order count {order_count} for {region_name}"
             all_errors.append(msg)
             critical_failures.append(msg)
@@ -154,14 +180,14 @@ def main():
     # --- CRITICAL: per-region total revenue appears in PDF (plain or comma-formatted) ---
     for r in db_regions:
         region_name = str(r[0])
-        if not any(v in text for v in revenue_variants(r[2])):
+        if not (any(v in text for v in revenue_variants(r[2])) or number_in_text(r[2], text, 2)):
             msg = f"PDF missing revenue {r[2]} for {region_name}"
             all_errors.append(msg)
             critical_failures.append(msg)
 
     # --- CRITICAL: total delivered orders ---
     total_orders = str(sum(r[1] for r in db_regions))
-    if total_orders not in text:
+    if not number_in_text(total_orders, text):
         msg = f"PDF missing total orders: {total_orders}"
         all_errors.append(msg)
         critical_failures.append(msg)
@@ -173,7 +199,7 @@ def main():
         critical_failures.append(msg)
 
     # --- Non-critical: total revenue appears in PDF ---
-    if not any(v in text for v in revenue_variants(grand_total)):
+    if not (any(v in text for v in revenue_variants(grand_total)) or number_in_text(grand_total, text, 2)):
         all_errors.append(f"PDF missing total revenue: {grand_total}")
 
     # --- Google Sheet deliverable (now BLOCKING + CRITICAL) ---

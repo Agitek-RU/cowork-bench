@@ -121,6 +121,8 @@ def main():
         clear_arxiv(cur)
         setup_teamly(cur)
         inject_arxiv_papers(cur)
+        # Seed leak: foreign course 9991 (CHR-RU-101) breaks the 22-course scope.
+        cur.execute("DELETE FROM canvas.courses WHERE id = 9991")
         conn.commit()
         print("[preprocess] DB operations done.")
     except Exception as e:

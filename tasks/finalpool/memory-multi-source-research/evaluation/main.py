@@ -27,6 +27,8 @@ FAIL_COUNT = 0
 CRITICAL_FAILS = []  # имена провалившихся обязательных проверок
 
 # Содержательные проверки: провал => вся задача FAIL, независимо от accuracy.
+MEMORY_CRITICAL = "Memory: есть сущность отслеживания исследования + >=5 сущностей-статей с title/year/citations"
+
 CRITICAL_CHECKS = {
     "Excel: >=5 целевых статей по безопасности ИИ",
     "Excel: шумовые статьи (Deep Learning / Attention) НЕ засчитаны как safety-статьи",
@@ -286,6 +288,7 @@ def check_memory(agent_workspace):
     memory_path = os.path.join(agent_workspace, "memory", "memory.json")
     if not os.path.isfile(memory_path):
         check("memory.json exists", False, f"Not found: {memory_path}")
+        check(MEMORY_CRITICAL, False, "no memory file")
         return
 
     check("memory.json exists", True)
@@ -295,21 +298,29 @@ def check_memory(agent_workspace):
 
     if not content or content in ("{}", '{"entities": [], "relations": []}'):
         check("Memory has content", False, "memory.json is empty or unchanged")
+        check(MEMORY_CRITICAL, False, "memory is empty")
         return
 
     check("Memory has content", True)
 
+    # The memory MCP server stores its graph as JSON Lines, one
+    # {"type": "entity" | "relation", ...} object per line; a file written by
+    # hand may be one JSON document instead. Read either.
     try:
         memory_data = json.loads(content)
     except json.JSONDecodeError:
-        check("Memory is valid JSON", False, "Cannot parse memory.json")
-        return
+        try:
+            memory_data = [json.loads(line) for line in content.splitlines() if line.strip()]
+        except json.JSONDecodeError:
+            check("Memory is valid JSON", False, "Cannot parse memory.json")
+            check(MEMORY_CRITICAL, False, "memory.json does not parse")
+            return
 
     check("Memory is valid JSON", True)
 
     entities = memory_data.get("entities", []) if isinstance(memory_data, dict) else []
     if isinstance(memory_data, list):
-        entities = memory_data
+        entities = [e for e in memory_data if isinstance(e, dict) and e.get("type", "entity") == "entity"]
 
     check("Memory has at least 3 entities",
           len(entities) >= 3,
@@ -340,7 +351,7 @@ def check_memory(agent_workspace):
             break
 
     # CRITICAL: tracking entity + >=5 paper entities с полными полями
-    check("Memory: есть сущность отслеживания исследования + >=5 сущностей-статей с title/year/citations",
+    check(MEMORY_CRITICAL,
           tracking_entity is not None and paper_entities >= 5,
           f"tracking_entity={'yes' if tracking_entity else 'no'}, paper_entities={paper_entities}")
 

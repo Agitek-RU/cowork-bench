@@ -220,7 +220,10 @@ def check_gcal():
     print("\n=== Check 2: Google Calendar Review Meetings ===")
     conn = get_conn()
     cur = conn.cursor()
-    cur.execute("SELECT summary, start_datetime, description FROM gcal.events ORDER BY start_datetime")
+    cur.execute("SELECT summary, "
+                "((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS start_datetime, "
+                "description FROM gcal.events "
+                "ORDER BY ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC')")
     events = cur.fetchall()
     check("At least 7 review meeting events", len(events) >= 7, f"Found {len(events)} events")
 
@@ -313,7 +316,7 @@ def check_reverse_validation(workspace):
             SELECT COUNT(*) FROM gcal.events
             WHERE (lower(summary) LIKE '%%пересмотр%%' OR lower(summary) LIKE '%%зарплат%%'
                    OR lower(summary) LIKE '%%salary review%%' OR lower(summary) LIKE '%%review meeting%%')
-              AND EXTRACT(DOW FROM start_datetime) IN (0, 6)
+              AND EXTRACT(DOW FROM ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC')) IN (0, 6)
         """)
         weekend_count = cur.fetchone()[0]
         check("No review meetings on weekends", weekend_count == 0,
@@ -474,12 +477,16 @@ def run_critical_checks(workspace):
         conn = get_conn()
         cur = conn.cursor()
         cur.execute("""
-            SELECT summary, start_datetime, description FROM gcal.events
-            WHERE start_datetime >= '2026-03-16 00:00:00'
-              AND start_datetime <  '2026-03-21 00:00:00'
+            SELECT summary,
+                   ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS start_datetime,
+                   description
+            FROM gcal.events
+            WHERE ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') >= '2026-03-16 00:00:00'
+              AND ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') <  '2026-03-21 00:00:00'
               AND (lower(summary) LIKE '%%пересмотр%%' OR lower(summary) LIKE '%%зарплат%%'
                    OR lower(summary) LIKE '%%salary review%%' OR lower(summary) LIKE '%%review%%')
-            ORDER BY start_datetime
+            ORDER BY ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC')
+
         """)
         review_events = cur.fetchall()
         cur.close()

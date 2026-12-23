@@ -107,3 +107,31 @@ class MockPagesSourceTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class GraderFixtureTest(unittest.TestCase):
+    """The checker reads the fixture the setup unpacked into tmp/, not an absent or older copy."""
+
+    def _generate(self, task: str) -> Path:
+        import tempfile
+        from native_mcp.catalog import load_catalog
+
+        out = Path(tempfile.mkdtemp(prefix="cowork-fixture-gen-"))
+        gen.convert_one(task, out, load_catalog())
+        return out / task / "tests" / "task_data" / "tmp"
+
+    def test_fixture_absent_from_the_repository_is_shipped_unpacked(self) -> None:
+        # The checker loads tmp/mock_pages/api/data.json; the task commits only the tarball.
+        task = "fetch-insales-yf-financial-excel-word-email"
+        self.assertFalse((SOURCE_TASKS / task / "tmp").exists())
+        tmp = self._generate(task)
+        self.assertTrue((tmp / "mock_pages" / "api" / "data.json").is_file())
+
+    def test_committed_older_copy_is_replaced_by_the_tarball(self) -> None:
+        # Localisation changed the tarball (currency RUB); the committed tmp/ kept the old file.
+        task = "kulinar-event-menu-planner"
+        committed = SOURCE_TASKS / task / "tmp" / "mock_pages" / "api" / "event_details.json"
+        self.assertNotIn('"currency"', committed.read_text(encoding="utf-8"))
+        tmp = self._generate(task)
+        shipped = (tmp / "mock_pages" / "api" / "event_details.json").read_text(encoding="utf-8")
+        self.assertIn('"currency"', shipped)

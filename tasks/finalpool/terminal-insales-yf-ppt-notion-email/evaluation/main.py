@@ -432,15 +432,11 @@ def check_scripts(workspace):
 
     rec_value = None
     if isinstance(corr_data, dict):
-        data_str = json.dumps(corr_data).lower()
+        data_str = json.dumps(corr_data, ensure_ascii=False).lower()
         check("market_correlation.json mentions MGNT correlation",
               "mgnt" in data_str or "магнит" in data_str,
               f"Content: {data_str[:200]}")
-        # Locate the recommendation string anywhere in the JSON.
-        for r in ALLOWED_RECS:
-            if r in data_str:
-                rec_value = r
-                break
+        rec_value = _recommendation(corr_data, data_str)
 
     # CRITICAL: recommendation is exactly one of the three allowed strings.
     check("market_correlation.json recommendation is one of the three allowed strings",
@@ -471,10 +467,32 @@ def check_scripts(workspace):
 
     # CRITICAL: identified top category == DB-computed top category (dynamic).
     top = EXPECTED.get("top_category")
-    cat_str = json.dumps(cat_data).lower() if cat_data is not None else ""
+    cat_str = json.dumps(cat_data, ensure_ascii=False).lower() if cat_data is not None else ""
     check("category_market_analysis.json top category == DB-computed top category",
           (top is not None) and (top in cat_str),
           f"Expected top category '{top}' in JSON; got: {cat_str[:200]}")
+
+
+def _recommendation(data, data_str):
+    """The allowed string under a 'recommendation' key (an exact key name
+    first); failing that, the one allowed string the JSON holds (several, as
+    in a list of the rules, is no answer)."""
+    keyed, stack = [], [data]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, dict):
+            for k, v in node.items():
+                if "recommend" in str(k).lower() and isinstance(v, str):
+                    keyed.append((str(k).strip().lower() != "recommendation", v.lower()))
+                stack.append(v)
+        elif isinstance(node, list):
+            stack.extend(node)
+    for _, v in sorted(keyed, key=lambda kv: kv[0]):
+        found = [r for r in ALLOWED_RECS if r in v]
+        if len(found) == 1:
+            return found[0]
+    found = [r for r in ALLOWED_RECS if r in data_str]
+    return found[0] if len(found) == 1 else None
 
 
 def check_reverse_validation():

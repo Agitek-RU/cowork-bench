@@ -27,6 +27,26 @@ def load_sheet_rows(wb, sheet_name):
     return None
 
 
+def _is_gold_price(label):
+    label = str(label).lower()
+    return "gold" in label and "price" in label
+
+
+def summary_is_row(rows):
+    """Correlation Summary written as one summary row under a header row
+    (Current_Gold_Price | Moving_Avg_30d | ...) rather than as Metric/Value rows."""
+    return bool(rows) and any(h is not None and _is_gold_price(h) for h in rows[0])
+
+
+def summary_gold_prices(rows):
+    """Current gold price values from the Correlation Summary, in either layout."""
+    if summary_is_row(rows):
+        cols = [ci for ci, h in enumerate(rows[0]) if h is not None and _is_gold_price(h)]
+        return [r[ci] for r in rows[1:] for ci in cols if r and ci < len(r) and r[ci] is not None]
+    return [r[1] for r in rows[1:]
+            if r and r[0] is not None and _is_gold_price(r[0]) and len(r) > 1 and r[1] is not None]
+
+
 def check_excel(agent_workspace):
     errors = []
     import openpyxl
@@ -95,11 +115,14 @@ def check_excel(agent_workspace):
             errors.append("Sheet 'Correlation Summary' not found")
         else:
             data_rows3 = [r for r in rows3[1:] if r and r[0] is not None]
-            if len(data_rows3) < 3:
+            if summary_is_row(rows3):
+                n_fields = sum(1 for h in rows3[0] if h is not None and str(h).strip())
+                if not data_rows3 or n_fields < 3:
+                    errors.append(f"Correlation Summary row has {n_fields} fields, expected >= 3")
+            elif len(data_rows3) < 3:
                 errors.append(f"Correlation Summary has {len(data_rows3)} rows, expected >= 3")
             # Check gold price is present
-            gold_row = [r for r in data_rows3 if r[0] and "gold" in str(r[0]).lower() and "price" in str(r[0]).lower()]
-            gold_vals = [r[1] for r in gold_row if len(r) > 1 and r[1] is not None]
+            gold_vals = summary_gold_prices(rows3)
             if gold_vals and not any(nums_close(v, 5093.30, abs_tol=100.0) for v in gold_vals):
                 errors.append(f"Current gold price {gold_vals}, expected ~5093")
 
@@ -190,9 +213,7 @@ def run_critical_checks(agent_ws):
     if corr is None:
         crit.append("CRITICAL: 'Correlation Summary' sheet missing")
     else:
-        rows = [r for r in corr[1:] if r and r[0] is not None]
-        grow = [r for r in rows if r[0] and "gold" in str(r[0]).lower() and "price" in str(r[0]).lower()]
-        if not any(len(r) > 1 and r[1] is not None and nums_close(r[1], 5093.30, abs_tol=100.0) for r in grow):
+        if not any(nums_close(v, 5093.30, abs_tol=100.0) for v in summary_gold_prices(corr)):
             crit.append("CRITICAL: Correlation Summary current gold price not ~5093.30")
 
     return crit

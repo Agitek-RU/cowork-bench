@@ -94,16 +94,18 @@ def get_expected_kpis():
             WHERE a.course_id = %s
         """, (cid,))
         graded, total = cur.fetchone()
-        comp_rate = round(graded / total * 100, 1) if total > 0 else 0
+        comp_exact = graded / total * 100 if total > 0 else 0
+        comp_rate = round(comp_exact, 1)
 
         # Avg grade
         cur.execute("""
-            SELECT ROUND(AVG((grades->>'current_score')::numeric), 1)
+            SELECT AVG((grades->>'current_score')::numeric)
             FROM canvas.enrollments
             WHERE course_id = %s AND type = 'StudentEnrollment'
               AND grades->>'current_score' IS NOT NULL
         """, (cid,))
-        avg_grade = float(cur.fetchone()[0] or 0)
+        grade_exact = float(cur.fetchone()[0] or 0)
+        avg_grade = round(grade_exact, 1)
 
         # Late rate
         cur.execute("""
@@ -112,14 +114,22 @@ def get_expected_kpis():
             JOIN canvas.assignments a ON s.assignment_id = a.id
             WHERE a.course_id = %s
         """, (cid,))
-        late_rate = round(float(cur.fetchone()[0] or 0), 1)
+        late_exact = float(cur.fetchone()[0] or 0)
+        late_rate = round(late_exact, 1)
 
-        meets = comp_rate >= 75 and avg_grade >= 70 and late_rate <= 15
+        # Thresholds are tested on the unrounded values: a 69.99 average is
+        # below 70 even though it rounds to 70.0.
+        completion_ok = comp_exact >= 75
+        grade_ok = grade_exact >= 70
+        late_ok = late_exact <= 15
         results[cname.lower()] = {
             "completion_rate": comp_rate,
             "avg_grade": avg_grade,
             "late_rate": late_rate,
-            "meets": meets,
+            "completion_ok": completion_ok,
+            "grade_ok": grade_ok,
+            "late_ok": late_ok,
+            "meets": completion_ok and grade_ok and late_ok,
         }
 
     cur.close()
@@ -311,13 +321,13 @@ def check_excel(agent_workspace):
             cat_l = str(cat).strip().lower()
             perf_l = str(perf).strip().lower()
             if "completion" in cat_l or "завершен" in cat_l:
-                want = "above" if exp["completion_rate"] >= 75 else "below"
+                want = "above" if exp["completion_ok"] else "below"
                 ok = (want in perf_l) or ("выше" in perf_l if want == "above" else "ниже" in perf_l)
             elif "grade" in cat_l or "оценк" in cat_l or "балл" in cat_l:
-                want = "above" if exp["avg_grade"] >= 70 else "below"
+                want = "above" if exp["grade_ok"] else "below"
                 ok = (want in perf_l) or ("выше" in perf_l if want == "above" else "ниже" in perf_l)
             elif "late" in cat_l or "просроч" in cat_l:
-                want = "acceptable" if exp["late_rate"] <= 15 else "high"
+                want = "acceptable" if exp["late_ok"] else "high"
                 ok = (want in perf_l) or ("приемлем" in perf_l if want == "acceptable" else "высок" in perf_l)
             else:
                 ok = False

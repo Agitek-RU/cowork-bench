@@ -18,6 +18,8 @@ def main():
     cur.execute("DELETE FROM email.attachments")
     cur.execute("DELETE FROM email.sent_log")
     cur.execute("DELETE FROM email.messages")
+    # Seed leak: foreign course 9991 (CHR-RU-101) breaks the 22-course scope.
+    cur.execute("DELETE FROM canvas.courses WHERE id = 9991")
     conn.commit()
     cur.close()
     conn.close()

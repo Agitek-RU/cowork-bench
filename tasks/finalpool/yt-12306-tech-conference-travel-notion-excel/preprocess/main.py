@@ -27,14 +27,14 @@ GCAL_EVENTS = [
     {
         "summary": "Remote Team Meeting",
         "description": "Weekly remote team sync. Please join via video link.",
-        "start": "2026-03-12 15:00:00",
-        "end": "2026-03-12 16:00:00",
+        "start": "2026-03-12 15:00:00+03:00",
+        "end": "2026-03-12 16:00:00+03:00",
     },
     {
         "summary": "Project Deadline",
         "description": "Final submission deadline for Q1 project deliverables.",
-        "start": "2026-03-14 23:00:00",
-        "end": "2026-03-14 23:59:00",
+        "start": "2026-03-14 23:00:00+03:00",
+        "end": "2026-03-14 23:59:00+03:00",
     },
 ]
 

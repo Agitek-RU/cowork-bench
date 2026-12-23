@@ -157,7 +157,7 @@ def check_gcal(under_titles, expected_monday):
 
     conn = psycopg2.connect(**DB)
     cur = conn.cursor()
-    cur.execute("SELECT id, summary, start_datetime, end_datetime FROM gcal.events ORDER BY start_datetime")
+    cur.execute("SELECT id, summary, ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS start_datetime, ((end_datetime AT TIME ZONE COALESCE(end_timezone, start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS end_datetime FROM gcal.events ORDER BY ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC')")
     events = cur.fetchall()
     conn.close()
 

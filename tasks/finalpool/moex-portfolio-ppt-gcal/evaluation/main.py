@@ -231,9 +231,13 @@ def check_gcal():
         cur = conn.cursor()
         cur.execute(
             """
-            SELECT summary, start_datetime, end_datetime, location
+            SELECT summary,
+                   ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS start_datetime,
+                   ((end_datetime AT TIME ZONE COALESCE(end_timezone, start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS end_datetime,
+                   location
               FROM gcal.events
-             WHERE start_datetime >= '2026-06-15' AND start_datetime < '2026-06-16'
+             WHERE ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') >= '2026-06-15'
+               AND ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') < '2026-06-16'
             """
         )
         events = cur.fetchall()

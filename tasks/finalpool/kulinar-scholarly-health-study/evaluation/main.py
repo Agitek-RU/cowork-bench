@@ -17,6 +17,7 @@ CRITICAL_CHECKS (любой провал => немедленный FAIL до п�
 import argparse
 import json
 import os
+import re
 import sys
 
 import openpyxl
@@ -118,6 +119,53 @@ def get_injected_citation_counts():
         return dict(INJECTED_PAPERS)
 
 
+# «110 ккал/100 г», «110 ккал на 100 г», «110 kcal/100 g»: калорийная плотность,
+# которую агент сам указал для блюда.
+DENSITY_RE = re.compile(r"(\d+(?:[.,]\d+)?)\s*(?:ккал|kcal)\s*(?:/|на|per)\s*100\s*(?:г|g)\b")
+
+
+def stated_density(text):
+    m = DENSITY_RE.search(norm(text))
+    return float(m.group(1).replace(",", ".")) if m else None
+
+
+def stated_densities(wb, agent_workspace, rn_dishes):
+    """Калорийная плотность по блюду, если агент её указал: в строке листа
+    Recipe Nutrition, в строке Combined Analysis или в абзаце Word-отчёта,
+    где названо только это блюдо. Estimated_Calories — калории на порцию, а
+    Health_Rating задан по плотности, поэтому сверять рейтинг надо с ней."""
+    names = [d[0] for d in rn_dishes if d[0]]
+    out = {}
+    for d in rn_dishes:
+        v = stated_density(d[3])
+        if v is not None:
+            out[d[0]] = v
+    ca = find_sheet(wb, ("combined", "analysis"), ("combined",), ("analysis",))
+    if ca:
+        for r in list(wb[ca].iter_rows(values_only=True))[1:]:
+            if r and r[0] is not None and norm(r[0]) in names and norm(r[0]) not in out:
+                v = stated_density(" ".join(str(c) for c in r if c is not None))
+                if v is not None:
+                    out[norm(r[0])] = v
+    doc_file = os.path.join(agent_workspace, "Chinese_Cuisine_Health_Report.docx")
+    if os.path.isfile(doc_file):
+        try:
+            from docx import Document
+            doc = Document(doc_file)
+            texts = [p.text for p in doc.paragraphs]
+            texts += [" ".join(c.text for c in row.cells) for t in doc.tables for row in t.rows]
+        except Exception:
+            texts = []
+        for t in texts:
+            low = norm(t)
+            named = [n for n in names if n in low]
+            if len(named) == 1 and named[0] not in out:
+                v = stated_density(low)
+                if v is not None:
+                    out[named[0]] = v
+    return out
+
+
 def find_sheet(wb, *keyword_groups):
     """Найти лист: сначала по совпадению всех ключевых слов группы, затем по любому."""
     for kws in keyword_groups:
@@ -201,7 +249,8 @@ def check_excel(agent_workspace):
             if nm:
                 rn_dishes.append([norm(nm),
                                   r[c_cal] if c_cal < len(r) else None,
-                                  r[c_rate] if c_rate < len(r) else None])
+                                  r[c_rate] if c_rate < len(r) else None,
+                                  " ".join(str(c) for c in r if c is not None)])
             if c_cat < len(r) and r[c_cat]:
                 cats.add(norm(r[c_cat]))
             if c_cal < len(r):
@@ -244,6 +293,10 @@ def check_excel(agent_workspace):
         # CRITICAL: Health_Rating ∈ {Low,Medium,High} и коррелирует с калорийностью.
         valid_ratings = {"low", "medium", "high"}
         ratings = [(d[1], norm(d[2])) for d in rn_dishes if d[1] is not None]
+        # Если агент указал калорийную плотность каждого блюда — сверяем с ней.
+        densities = stated_densities(wb, agent_workspace, rn_dishes)
+        if ratings and all(d[0] in densities for d in rn_dishes if d[1] is not None):
+            ratings = [(densities[d[0]], norm(d[2])) for d in rn_dishes if d[1] is not None]
         all_valid = bool(ratings) and all(rt in valid_ratings for (_, rt) in ratings)
         corr_ok = True
         num = []

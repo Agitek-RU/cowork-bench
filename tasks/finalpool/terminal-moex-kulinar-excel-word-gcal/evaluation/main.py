@@ -327,14 +327,15 @@ def check_gcal():
 
         # Check wellness workshop events exist
         cur.execute("""
-            SELECT summary, start_datetime
+            SELECT summary,
+                   ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS start_datetime
             FROM gcal.events
             WHERE lower(summary) LIKE '%%wellness%%'
                OR lower(summary) LIKE '%%breakfast habits%%'
                OR lower(summary) LIKE '%%lunch ideas%%'
                OR lower(summary) LIKE '%%dinner planning%%'
                OR lower(summary) LIKE '%%meal prep%%'
-            ORDER BY start_datetime
+            ORDER BY ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC')
         """)
         events = cur.fetchall()
         check("Calendar has 4 wellness events", len(events) >= 4,
@@ -370,14 +371,14 @@ def check_reverse_validation():
 
         # Check no duplicate calendar events (same summary on same date)
         cur.execute("""
-            SELECT summary, start_datetime::date, COUNT(*)
+            SELECT summary, ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC')::date, COUNT(*)
             FROM gcal.events
             WHERE lower(summary) LIKE '%%wellness%%'
                OR lower(summary) LIKE '%%breakfast%%'
                OR lower(summary) LIKE '%%lunch%%'
                OR lower(summary) LIKE '%%dinner%%'
                OR lower(summary) LIKE '%%meal prep%%'
-            GROUP BY summary, start_datetime::date
+            GROUP BY summary, ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC')::date
             HAVING COUNT(*) > 1
         """)
         dupes = cur.fetchall()
@@ -386,14 +387,15 @@ def check_reverse_validation():
 
         # Check no wellness events on weekends
         cur.execute("""
-            SELECT summary, start_datetime
+            SELECT summary,
+                   ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS start_datetime
             FROM gcal.events
             WHERE (lower(summary) LIKE '%%wellness%%'
                OR lower(summary) LIKE '%%breakfast%%'
                OR lower(summary) LIKE '%%lunch%%'
                OR lower(summary) LIKE '%%dinner%%'
                OR lower(summary) LIKE '%%meal prep%%')
-              AND EXTRACT(DOW FROM start_datetime) IN (0, 6)
+              AND EXTRACT(DOW FROM ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC')) IN (0, 6)
         """)
         weekend_events = cur.fetchall()
         check("No wellness events on weekends", len(weekend_events) == 0,
@@ -401,14 +403,16 @@ def check_reverse_validation():
 
         # Check events are within the expected date range
         cur.execute("""
-            SELECT summary, start_datetime
+            SELECT summary,
+                   ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS start_datetime
             FROM gcal.events
             WHERE (lower(summary) LIKE '%%wellness%%'
                OR lower(summary) LIKE '%%breakfast%%'
                OR lower(summary) LIKE '%%lunch%%'
                OR lower(summary) LIKE '%%dinner%%'
                OR lower(summary) LIKE '%%meal prep%%')
-              AND (start_datetime::date < '2026-03-16' OR start_datetime::date > '2026-04-10')
+              AND (((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC')::date < '2026-03-16'
+                   OR ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC')::date > '2026-04-10')
         """)
         out_of_range = cur.fetchall()
         check("No wellness events outside March 16 - April 10 range",

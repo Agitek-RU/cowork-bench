@@ -231,7 +231,7 @@ def check_calendar(expected_rows):
     print("\n=== Checking Google Calendar ===")
     conn = psycopg2.connect(**DB_CONFIG)
     cur = conn.cursor()
-    cur.execute("SELECT summary, description, start_datetime FROM gcal.events")
+    cur.execute("SELECT summary, description, ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS start_datetime FROM gcal.events")
     events = cur.fetchall()
     cur.close()
     conn.close()

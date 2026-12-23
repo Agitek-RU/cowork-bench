@@ -313,6 +313,16 @@ def check_excel(agent_workspace):
               f"Found {len(ap_data)}")
 
 
+def _integers(text):
+    """Whole numbers written in text, digit grouping by comma, dot or space
+    (NBSP, narrow NBSP included) read as one number: "2,297", "2 297" -> 2297;
+    a decimal such as "805,20" is not a whole number."""
+    pattern = (r"(?<![\d.,])"
+               r"(?:\d{1,3}(?:([,. \u00a0\u202f])\d{3}(?:\1\d{3})*)?(?![,. \u00a0\u202f]\d{3}(?!\d))|\d{4,})"
+               r"(?!\d|[.,]\d)")
+    return {int(re.sub(r"\D", "", m.group(0))) for m in re.finditer(pattern, text)}
+
+
 def check_email():
     print("\n=== Проверка письма ===")
     try:
@@ -362,7 +372,7 @@ def check_email():
             if to_match and subj_match:
                 candidates.append(body or "")
         for body in candidates:
-            nums = [int(n) for n in re.findall(r"\d+", body or "")]
+            nums = _integers(body or "")
             if any(abs(n - db_total) <= max(2, int(round(db_total * 0.03))) for n in nums):
                 ok = True
                 detail = ""

@@ -71,7 +71,8 @@ def inject_calendar_conflicts(conn, launch_time):
             INSERT INTO gcal.events (id, summary, description, start_datetime, end_datetime,
                                      start_timezone, end_timezone, status)
             VALUES (%s, 'Заседание учёного совета', 'Ежемесячное заседание учёного совета',
-                    %s, %s, 'Europe/Moscow', 'Europe/Moscow', 'confirmed')
+                    %s::timestamp AT TIME ZONE 'Europe/Moscow',
+                    %s::timestamp AT TIME ZONE 'Europe/Moscow', 'Europe/Moscow', 'Europe/Moscow', 'confirmed')
         """, (str(uuid.uuid4()), conflict_start.isoformat(), conflict_end.isoformat()))
 
         # Conflict on first Wednesday at 1:30pm (forces workshop 3 to Thursday)
@@ -82,7 +83,8 @@ def inject_calendar_conflicts(conn, launch_time):
             INSERT INTO gcal.events (id, summary, description, start_datetime, end_datetime,
                                      start_timezone, end_timezone, status)
             VALUES (%s, 'Бюджетный комитет кафедры', 'Квартальное заседание бюджетного комитета',
-                    %s, %s, 'Europe/Moscow', 'Europe/Moscow', 'confirmed')
+                    %s::timestamp AT TIME ZONE 'Europe/Moscow',
+                    %s::timestamp AT TIME ZONE 'Europe/Moscow', 'Europe/Moscow', 'Europe/Moscow', 'confirmed')
         """, (str(uuid.uuid4()), conflict_start2.isoformat(), conflict_end2.isoformat()))
 
         # Non-conflicting event (morning, should not interfere)
@@ -91,7 +93,8 @@ def inject_calendar_conflicts(conn, launch_time):
             INSERT INTO gcal.events (id, summary, description, start_datetime, end_datetime,
                                      start_timezone, end_timezone, status)
             VALUES (%s, 'Приёмные часы', 'Обычные утренние приёмные часы',
-                    %s, %s, 'Europe/Moscow', 'Europe/Moscow', 'confirmed')
+                    %s::timestamp AT TIME ZONE 'Europe/Moscow',
+                    %s::timestamp AT TIME ZONE 'Europe/Moscow', 'Europe/Moscow', 'Europe/Moscow', 'confirmed')
         """, (str(uuid.uuid4()),
               thu.replace(hour=9, minute=0).isoformat(),
               thu.replace(hour=11, minute=0).isoformat()))
@@ -102,7 +105,8 @@ def inject_calendar_conflicts(conn, launch_time):
             INSERT INTO gcal.events (id, summary, description, start_datetime, end_datetime,
                                      start_timezone, end_timezone, status)
             VALUES (%s, 'Научный семинар', 'Еженедельный научный семинар',
-                    %s, %s, 'Europe/Moscow', 'Europe/Moscow', 'confirmed')
+                    %s::timestamp AT TIME ZONE 'Europe/Moscow',
+                    %s::timestamp AT TIME ZONE 'Europe/Moscow', 'Europe/Moscow', 'Europe/Moscow', 'confirmed')
         """, (str(uuid.uuid4()),
               next_mon.replace(hour=10, minute=0).isoformat(),
               next_mon.replace(hour=12, minute=0).isoformat()))

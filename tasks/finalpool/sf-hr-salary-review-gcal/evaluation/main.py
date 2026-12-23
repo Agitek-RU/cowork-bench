@@ -264,14 +264,17 @@ def check_excel(workspace):
 def check_gcal(cur):
     """Check for 7 salary review events, one per day Mar 10-16 2026, 10:00-11:00 ET."""
     cur.execute("""
-        SELECT id, summary, start_datetime, end_datetime
+        SELECT id, summary,
+               ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS start_datetime,
+               ((end_datetime AT TIME ZONE COALESCE(end_timezone, start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS end_datetime
         FROM gcal.events
         WHERE (LOWER(summary) LIKE '%salary review%'
                OR LOWER(summary) LIKE '%пересмотр зарплат%'
                OR LOWER(summary) LIKE '%обзор зарплат%')
-          AND start_datetime >= '2026-03-10T00:00:00'
-          AND start_datetime < '2026-03-17T00:00:00'
-        ORDER BY start_datetime
+          AND ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') >= '2026-03-10T00:00:00'
+          AND ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') < '2026-03-17T00:00:00'
+        ORDER BY ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC')
+
     """)
     events = cur.fetchall()
 

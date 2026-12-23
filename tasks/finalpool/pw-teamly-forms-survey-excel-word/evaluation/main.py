@@ -157,13 +157,18 @@ def run_evaluation(agent_workspace, groundtruth_workspace, launch_time, res_log_
             for r in data_rows:
                 if len(r) >= 2 and r[0] is not None:
                     metric_map[str(r[0]).strip().lower()] = r[1]
-            total_items_v = None
-            avg_gap_v = None
-            for k, v in metric_map.items():
-                if "total_items" in k or "total items" in k:
-                    total_items_v = safe_float(v)
-                if "avg_gap" in k or "avg gap" in k or "средн" in k:
-                    avg_gap_v = safe_float(v)
+            def metric_value(names, parts):
+                # Точное имя метрики важнее подстроки: «Avg_Gap_Pct» не должен
+                # перекрывать «Avg_Gap».
+                for name in names:
+                    if name in metric_map:
+                        return safe_float(metric_map[name])
+                for k, v in metric_map.items():
+                    if any(part in k for part in parts):
+                        return safe_float(v)
+                return None
+            total_items_v = metric_value(("total_items", "total items"), ("total_items", "total items"))
+            avg_gap_v = metric_value(("avg_gap", "avg gap"), ("avg_gap", "avg gap", "средн"))
             total_ok = (total_items_v is not None and da_data_rows_count > 0
                         and abs(total_items_v - da_data_rows_count) < 0.5)
             if da_gaps:

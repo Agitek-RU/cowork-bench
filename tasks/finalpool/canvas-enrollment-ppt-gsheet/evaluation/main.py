@@ -274,7 +274,9 @@ def main():
                 "total_courses": ("total courses", "courses", "всего курсов", "число курсов", "курсов"),
                 "total_enrollments": ("total enrollments", "enrollments", "всего зачислений", "число зачислений"),
                 "total_students": ("total students", "students", "всего студентов", "число студентов"),
-                "avg_enrollment_per_course": ("avg enrollment per course", "average enrollment per course", "average enrollment", "среднее число зачислений", "среднее"),
+                "avg_enrollment_per_course": ("avg enrollment per course", "average enrollment per course", "average enrollment",
+                                              "avg enrollments per course", "average enrollments per course", "average enrollments",
+                                              "среднее число зачислений", "среднее"),
             }
             for metric, aliases in labels.items():
                 if not labeled_number(records[1], aliases, metrics[metric]):

@@ -148,10 +148,10 @@ def check_gcal_event():
     try:
         conn = pg(); cur = conn.cursor()
         cur.execute("""
-            SELECT summary, start_datetime, end_datetime
+            SELECT summary, ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS start_datetime, ((end_datetime AT TIME ZONE COALESCE(end_timezone, start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS end_datetime
             FROM gcal.events
-            WHERE start_datetime::date = '2026-04-10'
-            ORDER BY start_datetime
+            WHERE ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC')::date = '2026-04-10'
+            ORDER BY ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC')
         """)
         rows = cur.fetchall()
         cur.close(); conn.close()
@@ -172,12 +172,9 @@ def check_gcal_event():
         title_ok = any(k in s for k in ["портфел", "обзор", "portfolio", "review"])
         st = sdt.strftime("%H:%M") if sdt else ""
         et = edt.strftime("%H:%M") if edt else ""
-        # task.md не задаёт таймзону. Агент в RU-контексте резонно выбирает
-        # Europe/Moscow, и gcal MCP конвертирует наивное 14:00 MSK в 11:00 UTC
-        # перед хранением. Поэтому принимаем 14:00-15:30 (наивно/UTC) ЛИБО
-        # 11:00-12:30 UTC (тот же интервал, сдвинутый на смещение MSK).
-        time_ok = ((st == "14:00" and et == "15:30") or
-                   (st == "11:00" and et == "12:30"))
+        # Запрос читает событие по его собственным часам (start_timezone),
+        # поэтому 14:00 по выбранной агентом зоне читается как 14:00.
+        time_ok = st == "14:00" and et == "15:30"
         if title_ok and time_ok:
             ok = True
             break

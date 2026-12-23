@@ -1,6 +1,7 @@
 """Evaluation for insales-tax-compliance-review."""
 import argparse
 import os
+import re
 import sys
 
 import openpyxl
@@ -246,6 +247,18 @@ def check_excel(agent_workspace):
     return all_ok
 
 
+def _doc_text(doc):
+    """Lower-cased text of a Word document: paragraphs and table cells."""
+    parts = [p.text for p in doc.paragraphs]
+    parts += [c.text for t in doc.tables for row in t.rows for c in row.cells]
+    return " ".join(parts).lower()
+
+
+def _names_state(text, names, code):
+    """The state by name or by its two-letter code as a whole word ("FL:", "(NY)")."""
+    return any(n in text for n in names) or re.search(rf"\b{code}\b", text) is not None
+
+
 def check_word(agent_workspace):
     """Check Tax_Compliance_Report.docx."""
     print("\n=== Checking Tax_Compliance_Report.docx ===")
@@ -263,7 +276,7 @@ def check_word(agent_workspace):
         record("Word readable", False, str(e))
         return False
 
-    full_text = " ".join(p.text.lower() for p in doc.paragraphs)
+    full_text = _doc_text(doc)
     all_ok = True
 
     def w(name, cond):
@@ -275,10 +288,9 @@ def check_word(agent_workspace):
     w("Mentions 'compliance' / 'соответств'",
       "complian" in full_text or "соответств" in full_text)
     w("Mentions 'florida' / 'флорида' / 'FL'",
-      "florida" in full_text or "флорида" in full_text or " fl " in full_text)
+      _names_state(full_text, ("florida", "флорида"), "fl"))
     w("Mentions 'new york' / 'нью-йорк' / 'NY'",
-      "new york" in full_text or "нью-йорк" in full_text
-      or " ny " in full_text)
+      _names_state(full_text, ("new york", "нью-йорк"), "ny"))
     w("Mentions 'discrepan' / 'расхожден' / 'non-compliant' / 'несоответств'",
       "discrepan" in full_text or "расхожден" in full_text
       or "non-compliant" in full_text or "non compliant" in full_text
@@ -428,9 +440,9 @@ def critical_checks(agent_workspace):
         docx_path = os.path.join(agent_workspace, "Tax_Compliance_Report.docx")
         if os.path.isfile(docx_path):
             doc = Document(docx_path)
-            ft = " ".join(p.text.lower() for p in doc.paragraphs)
-            has_fl = "florida" in ft or "флорида" in ft or " fl " in ft
-            has_ny = "new york" in ft or "нью-йорк" in ft or " ny " in ft
+            ft = _doc_text(doc)
+            has_fl = _names_state(ft, ("florida", "флорида"), "fl")
+            has_ny = _names_state(ft, ("new york", "нью-йорк"), "ny")
             has_rec = "recommend" in ft or "рекоменд" in ft
             word_crit = has_fl and has_ny and has_rec
             word_detail = f"FL={has_fl} NY={has_ny} rec={has_rec}"

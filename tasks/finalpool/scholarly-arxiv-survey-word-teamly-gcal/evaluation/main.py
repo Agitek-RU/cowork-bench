@@ -243,10 +243,13 @@ def check_gcal():
 
     # Check for reading group events in the week of March 16-20, 2026
     cur.execute("""
-        SELECT summary, start_datetime, end_datetime
+        SELECT summary,
+               ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS start_datetime,
+               ((end_datetime AT TIME ZONE COALESCE(end_timezone, start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS end_datetime
         FROM gcal.events
-        WHERE start_datetime >= '2026-03-16' AND start_datetime < '2026-03-21'
-        ORDER BY start_datetime
+        WHERE ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') >= '2026-03-16'
+          AND ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') < '2026-03-21'
+        ORDER BY ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC')
     """)
     events = cur.fetchall()
 

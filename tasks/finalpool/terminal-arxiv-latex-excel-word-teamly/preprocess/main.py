@@ -1,7 +1,9 @@
 """
 Preprocess for terminal-arxiv-latex-excel-word-teamly task.
 
-Injects 5 transformer papers + 3 noise papers into arxiv and arxiv_latex schemas.
+Injects 5 transformer papers + 3 other papers into arxiv and arxiv_latex schemas.
+The arxiv_latex tools serve markdown_content (full_prompt), never raw_latex, so
+every citation the evaluation requires is stated in markdown_content too.
 Prepares the teamly knowledge base: drops user-created pages (seed pages have
 id <= 3), ensures a RESEARCH space, and seeds one RU noise page the agent must
 ignore. Paper data stays English (real arXiv identifiers the eval greps).
@@ -41,7 +43,7 @@ PAPERS = [
         "categories": ["cs.CL"],
         "primary_category": "cs.CL",
         "published": "2018-10-11",
-        "markdown_content": "# BERT: Pre-training of Deep Bidirectional Transformers\n\n## Introduction\nWe introduce BERT, pre-trained bidirectional representations from unlabeled text.\n\n## Method\nBERT uses two pre-training objectives: Masked Language Model (MLM) randomly masks 15% of tokens and predicts them, and Next Sentence Prediction (NSP) determines if two sentences are consecutive.\n\n## Experiments\nBERT obtains new state-of-the-art results on eleven NLP tasks including GLUE (80.5%), SQuAD 1.1 (93.2 F1), and SQuAD 2.0 (83.1 F1).\n\n## Conclusion\nBidirectional pre-training is crucial for language understanding. BERT advances the state of the art for eleven NLP tasks.",
+        "markdown_content": "# BERT: Pre-training of Deep Bidirectional Transformers\n\n## Introduction\nWe introduce BERT, pre-trained bidirectional representations from unlabeled text.\n\n## Method\nBERT uses two pre-training objectives: Masked Language Model (MLM) randomly masks 15% of tokens and predicts them, and Next Sentence Prediction (NSP) determines if two sentences are consecutive. The architecture is based on the Transformer encoder (Vaswani et al., 2017).\n\n## Experiments\nBERT obtains new state-of-the-art results on eleven NLP tasks including GLUE (80.5%), SQuAD 1.1 (93.2 F1), and SQuAD 2.0 (83.1 F1).\n\n## Conclusion\nBidirectional pre-training is crucial for language understanding. BERT advances the state of the art for eleven NLP tasks.",
         "latex_content": "\\documentclass{article}\n\\title{BERT: Pre-training of Deep Bidirectional Transformers}\n\\author{Jacob Devlin et al.}\n\\begin{document}\n\\maketitle\n\\begin{abstract}\nWe introduce BERT for pre-training bidirectional representations. Fine-tuning BERT achieves SOTA on 11 NLP tasks.\n\\end{abstract}\n\\section{Introduction}\nBERT pre-trains bidirectional representations by conditioning on both left and right context.\n\\section{Method}\nMLM: randomly mask 15\\% of tokens. NSP: predict if two sentences are consecutive. Architecture based on Transformer encoder (Vaswani et al., 2017).\n\\section{Experiments}\nGLUE: 80.5\\%, SQuAD 1.1: 93.2 F1, SQuAD 2.0: 83.1 F1.\n\\section{Conclusion}\nBidirectional pre-training advances SOTA for 11 NLP tasks.\n\\end{document}",
         "sections": ["Introduction", "Method", "Experiments", "Conclusion"],
     },

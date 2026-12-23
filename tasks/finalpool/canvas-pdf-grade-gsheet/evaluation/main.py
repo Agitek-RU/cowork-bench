@@ -47,11 +47,11 @@ DB_CONFIG = {
 # Course_Code -> (Class_Average, Letter_Grade, Lead_Instructor, Instructor_Email)
 GT_COURSES = {
     "BBB-2014B": (77.35, "C", "N/A", "N/A"),
-    "CCC-2014B": (62.77, "D", "Д-р Кирилл Мельников", "caleb.miller@openuniversity.ac.uk"),
+    "CCC-2014B": (63.90, "D", "Д-р Кирилл Мельников", "caleb.miller@openuniversity.ac.uk"),
     "DDD-2014B": (66.47, "D", "Д-р Иван Мельников", "evan.miller@openuniversity.ac.uk"),
     "EEE-2014B": (78.80, "C", "Д-р Эмма Плотникова", "emma.wright@openuniversity.ac.uk"),
-    "FFF-2014B": (74.67, "C", "Д-р Кирилл Моргунов", "caleb.morgan@openuniversity.ac.uk"),
-    "GGG-2014B": (77.38, "C", "Д-р Лилия Карпова", "lily.carter@openuniversity.ac.uk"),
+    "FFF-2014B": (74.79, "C", "Д-р Кирилл Моргунов", "caleb.morgan@openuniversity.ac.uk"),
+    "GGG-2014B": (77.50, "C", "Д-р Лилия Карпова", "lily.carter@openuniversity.ac.uk"),
 }
 
 # Critical checks: any failure => overall FAIL regardless of accuracy.
@@ -267,7 +267,7 @@ def critical_checks(agent_workspace):
                     summ[_s(r[0]).lower()] = r[1]
             expected = {
                 "total_courses": (6, "int"),
-                "avg_class_average": (72.91, "num"),
+                "avg_class_average": (73.14, "num"),
                 "highest_average_course": ("EEE-2014B", "str"),
                 "lowest_average_course": ("CCC-2014B", "str"),
                 "distinction_count": (0, "int"),

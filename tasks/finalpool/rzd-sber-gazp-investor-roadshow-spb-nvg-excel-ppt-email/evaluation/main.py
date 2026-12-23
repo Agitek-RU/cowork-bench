@@ -273,13 +273,20 @@ def check_pptx(agent_workspace):
     )
 
     # ---- CRITICAL #3: travel slide содержит оба поезда и оба города ----
-    # Определим travel slide: тот в первых 5, где есть "752" или "818" или "travel/поезд".
+    # Определим travel slide: тот в первых 5, где есть "752" или "818"; если такого нет —
+    # первый со словами "travel/поезд/маршрут" (титульный слайд тоже может назвать маршрут).
     travel_slide_text = ""
     for i, st in enumerate(slide_texts[:5]):
         sl = st.lower()
-        if "752" in sl or "818" in sl or "travel" in sl or "поезд" in sl or "маршрут" in sl:
+        if "752" in sl or "818" in sl:
             travel_slide_text = sl
             break
+    if not travel_slide_text:
+        for i, st in enumerate(slide_texts[:5]):
+            sl = st.lower()
+            if "travel" in sl or "поезд" in sl or "маршрут" in sl:
+                travel_slide_text = sl
+                break
     if not travel_slide_text:
         travel_slide_text = first5  # fallback: ищем в первых 5
 

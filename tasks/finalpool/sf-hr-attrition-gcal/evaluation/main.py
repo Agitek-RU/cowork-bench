@@ -139,7 +139,11 @@ def check_gcal(exp):
     print("\n=== Checking Calendar ===")
     conn = psycopg2.connect(**DB)
     cur = conn.cursor()
-    cur.execute("SELECT summary, description, start_datetime, end_datetime FROM gcal.events ORDER BY start_datetime")
+    cur.execute("SELECT summary, description, "
+                "((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS start_datetime, "
+                "((end_datetime AT TIME ZONE COALESCE(end_timezone, start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS end_datetime "
+                "FROM gcal.events ORDER BY ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC')")
+
     events = cur.fetchall()
 
     # Exactly 3 HR Review events on 2026-03-16.

@@ -20,6 +20,7 @@ import argparse
 import csv
 import json
 import os
+import re
 import sys
 
 DB_CONFIG = {
@@ -65,6 +66,30 @@ def num_close(a, b, rel=0.05, abs_tol=1.0):
     except (TypeError, ValueError):
         return False
     return abs(a - b) <= max(abs_tol, abs(b) * rel)
+
+
+# Число с группировкой разрядов (пробел, NBSP, узкий NBSP или запятая) или без, с
+# десятичной запятой или точкой: «1 449 805,20», «1,449,805.20», «1449805.2».
+# Разделитель разрядов признаётся только перед группой ровно из трёх цифр,
+# поэтому «1 449 805,20» никогда не читается как 144980520.
+_NUM_RE = re.compile(
+    r"(?<![\d.,])-?(?:"
+    r"(?P<space>\d{1,3}(?:[ \u00a0\u202f]\d{3}(?!\d))+(?:[.,]\d+)?)"
+    r"|(?P<comma>\d{1,3}(?:,\d{3}(?!\d))+(?:\.\d+)?)"
+    r"|\d+(?:[.,]\d+)?"
+    r")")
+
+
+def parse_numbers(text):
+    out = []
+    for m in _NUM_RE.finditer(str(text)):
+        s = m.group(0)
+        if m.group("space"):
+            s = re.sub(r"[ \u00a0\u202f]", "", s)
+        elif m.group("comma"):
+            s = s.replace(",", "")
+        out.append(float(s.replace(",", ".")))
+    return out
 
 
 def get_conn():
@@ -145,14 +170,8 @@ def check_word(agent_ws, prices, qty, total_value):
     low = full_text.lower()
 
     # Собираем все числа из таблиц (для проверки стоимостей)
-    import re
     for cell in table_text + paras:
-        for m in re.findall(r"-?\d[\d\s.,]*", cell):
-            cleaned = m.replace(" ", "").replace(",", "")
-            try:
-                numbers.append(float(cleaned))
-            except ValueError:
-                pass
+        numbers.extend(parse_numbers(cell))
 
     # Структурные: заголовок и разделы (RU+EN)
     check("Заголовок содержит 'портфел' и 'диверсификац'",
@@ -251,16 +270,15 @@ def check_calendar():
     try:
         conn = get_conn()
         cur = conn.cursor()
-        # «11:00» для московского комитета — это локальное (МСК) время; task.md
-        # не указывает UTC. timestamptz рендерится в timezone сессии PG, поэтому
-        # нормализуем дату/часы к Europe/Moscow явно (08:00 UTC == 11:00 МСК).
+        # «11:00» — время по часам самого события (его start_timezone; без зоны
+        # время хранится как записано, т. е. как UTC).
         cur.execute("""
             SELECT summary,
-                   (start_datetime AT TIME ZONE 'Europe/Moscow')::date AS start_date,
-                   EXTRACT(HOUR   FROM start_datetime AT TIME ZONE 'Europe/Moscow') AS start_hour,
-                   EXTRACT(MINUTE FROM start_datetime AT TIME ZONE 'Europe/Moscow') AS start_minute,
-                   EXTRACT(HOUR   FROM end_datetime   AT TIME ZONE 'Europe/Moscow') AS end_hour,
-                   EXTRACT(MINUTE FROM end_datetime   AT TIME ZONE 'Europe/Moscow') AS end_minute,
+                   (start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC'))::date AS start_date,
+                   EXTRACT(HOUR   FROM start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AS start_hour,
+                   EXTRACT(MINUTE FROM start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AS start_minute,
+                   EXTRACT(HOUR   FROM end_datetime   AT TIME ZONE COALESCE(end_timezone, start_timezone, 'UTC')) AS end_hour,
+                   EXTRACT(MINUTE FROM end_datetime   AT TIME ZONE COALESCE(end_timezone, start_timezone, 'UTC')) AS end_minute,
                    start_datetime, end_datetime
             FROM gcal.events
             WHERE summary ILIKE %s

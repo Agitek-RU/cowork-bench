@@ -248,14 +248,14 @@ def check_gcal():
         cur = conn.cursor()
         # Расширено на RU+EN: tax filing / tax deadline / налог + (декларац/отчётност/срок/подач).
         cur.execute("""
-            SELECT summary, start_datetime::date FROM gcal.events
+            SELECT summary, ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC')::date FROM gcal.events
             WHERE summary ILIKE '%tax filing%'
                OR summary ILIKE '%tax deadline%'
                OR (summary ILIKE '%налог%'
                    AND (summary ILIKE '%декларац%' OR summary ILIKE '%отчётност%'
                         OR summary ILIKE '%отчетност%' OR summary ILIKE '%срок%'
                         OR summary ILIKE '%подач%'))
-            ORDER BY start_datetime
+            ORDER BY ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC')
         """)
         rows = cur.fetchall()
         cur.close()

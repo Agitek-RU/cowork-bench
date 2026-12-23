@@ -105,8 +105,19 @@ DAY_LABELS = [
 ]
 
 
+class HeadingLine(str):
+    """A document line set in a heading style, with its level (Title = 0)."""
+    def __new__(cls, text, level):
+        line = super().__new__(cls, text)
+        line.level = level
+        return line
+
+
 def day_blocks(paragraphs):
-    """Keep each day's artifact content together, in document order."""
+    """Keep each day's artifact content together, in document order.
+
+    A day set as a heading ends at the next heading of its level or higher, so
+    the closing notes section is not read as part of Friday."""
     day_idx = []
     for i, text in enumerate(paragraphs):
         low = text.strip().lower()
@@ -117,8 +128,24 @@ def day_blocks(paragraphs):
     result = {}
     for j, (i, key) in enumerate(day_idx):
         end = day_idx[j + 1][0] if j + 1 < len(day_idx) else len(paragraphs)
+        if isinstance(paragraphs[i], HeadingLine):
+            for k in range(i + 1, end):
+                if isinstance(paragraphs[k], HeadingLine) and paragraphs[k].level <= paragraphs[i].level:
+                    end = k
+                    break
         result.setdefault(key, paragraphs[i:end])
     return result
+
+
+def _heading_level(paragraph):
+    try:
+        style = (paragraph.style.name or "").lower()
+    except Exception:
+        return None
+    if style == "title":
+        return 0
+    m = re.fullmatch(r"heading\s*(\d)", style)
+    return int(m.group(1)) if m else None
 
 
 def document_lines(doc):
@@ -128,7 +155,9 @@ def document_lines(doc):
     lines = []
     for element in doc.element.body:
         if element.tag.endswith("}p"):
-            lines.append(Paragraph(element, doc).text)
+            paragraph = Paragraph(element, doc)
+            level = _heading_level(paragraph)
+            lines.append(paragraph.text if level is None else HeadingLine(paragraph.text, level))
         elif element.tag.endswith("}tbl"):
             rows = [[cell.text for cell in row.cells] for row in Table(element, doc).rows]
             field_names = {"категория", "category", "сложность", "difficulty", "ингредиенты", "ingredients"}

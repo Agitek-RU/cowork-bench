@@ -109,10 +109,12 @@ def check_gcal():
         all_time_ok = True
         for q, date in quarters:
             cur.execute("""
-                SELECT start_datetime::time, end_datetime::time
+                SELECT ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC')::time,
+                       ((end_datetime AT TIME ZONE COALESCE(end_timezone, start_timezone, 'UTC')) AT TIME ZONE 'UTC')::time
                 FROM gcal.events
                 WHERE LOWER(summary) LIKE %s
-                  AND start_datetime::date = %s
+                  AND ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC')::date = %s
+
             """, (f"%{q.lower()}%", date))
             rows = cur.fetchall()
             found = len(rows) > 0

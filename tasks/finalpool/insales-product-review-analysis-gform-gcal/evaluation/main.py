@@ -267,9 +267,9 @@ def check_gcal_event():
 
     # Keep the date filter (do NOT drop it). Accept RU+EN summaries.
     cur.execute("""
-        SELECT summary, start_datetime, end_datetime
+        SELECT summary, ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS start_datetime, ((end_datetime AT TIME ZONE COALESCE(end_timezone, start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS end_datetime
         FROM gcal.events
-        WHERE DATE(start_datetime) = '2026-03-20'
+        WHERE DATE(((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC')) = '2026-03-20'
     """)
     events = cur.fetchall()
     cur.close()

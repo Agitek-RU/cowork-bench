@@ -14,6 +14,7 @@ SBER.ME, так как форк moex-finance не содержит ^DJI.
 """
 
 from argparse import ArgumentParser
+import re
 import sys
 import os
 from pathlib import Path
@@ -63,6 +64,30 @@ def num_close(a, b, tol=1.0):
         return abs(float(a) - float(b)) <= tol
     except (TypeError, ValueError):
         return False
+
+
+# A number with or without digit grouping (space, NBSP, narrow NBSP or comma) and a
+# decimal comma or dot: "61 712,04", "61,712.04", "61712.04". A grouping separator
+# counts only before a group of exactly three digits, so "1 449 805,20" is never
+# read as 144980520.
+_NUM_RE = re.compile(
+    r"(?<![\d.,])-?(?:"
+    r"(?P<space>\d{1,3}(?:[   ]\d{3}(?!\d))+(?:[.,]\d+)?)"
+    r"|(?P<comma>\d{1,3}(?:,\d{3}(?!\d))+(?:\.\d+)?)"
+    r"|\d+(?:[.,]\d+)?"
+    r")")
+
+
+def parse_numbers(text):
+    out = []
+    for m in _NUM_RE.finditer(str(text)):
+        s = m.group(0)
+        if m.group("space"):
+            s = re.sub(r"[   ]", "", s)
+        elif m.group("comma"):
+            s = s.replace(",", "")
+        out.append(float(s.replace(",", ".")))
+    return out
 
 
 def pct_close(a, b, tol=0.5):
@@ -374,6 +399,8 @@ def check_pptx(workspace, expected_summary):
             if shape.has_text_frame:
                 for para in shape.text_frame.paragraphs:
                     texts.append(para.text)
+            if getattr(shape, "has_table", False) and shape.has_table:
+                texts.extend(c.text for row in shape.table.rows for c in row.cells)
         all_slide_texts.append("\n".join(texts))
 
     full_text = "\n".join(all_slide_texts).lower()
@@ -394,14 +421,7 @@ def check_pptx(workspace, expected_summary):
 
     # Check revenue appears (various formats)
     rev = expected_summary["Total_Revenue"]
-    rev_strs = [
-        f"{rev:,.2f}",
-        f"{rev:,.0f}",
-        f"{rev:.2f}",
-        f"{rev:.0f}",
-        str(int(rev)),
-    ]
-    found_rev = any(s in full_text for s in rev_strs)
+    found_rev = any(num_close(n, rev) for n in parse_numbers(full_text))
     record(crit("PPTX contains total revenue"), found_rev,
            f"Looking for revenue ~{rev} in presentation")
 
@@ -495,10 +515,7 @@ def check_email(expected_summary):
 
         # Check body mentions revenue (any format)
         rev = expected_summary["Total_Revenue"]
-        rev_strs = [
-            f"{rev:,.2f}", f"{rev:,.0f}", f"{rev:.2f}", f"{rev:.0f}", str(int(rev)),
-        ]
-        body_has_rev = any(s in body for s in rev_strs)
+        body_has_rev = any(num_close(n, rev) for n in parse_numbers(body))
         record(crit("Email body mentions revenue"), body_has_rev,
                f"Looking for revenue ~{rev} in body")
 

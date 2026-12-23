@@ -282,9 +282,12 @@ def check_gcal():
     conn = psycopg2.connect(**DB)
     cur = conn.cursor()
     cur.execute("""
-        SELECT summary, description, start_datetime, end_datetime
+        SELECT summary, description,
+               ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS start_datetime,
+               ((end_datetime AT TIME ZONE COALESCE(end_timezone, start_timezone, 'UTC')) AT TIME ZONE 'UTC') AS end_datetime
         FROM gcal.events
-        ORDER BY start_datetime
+        ORDER BY ((start_datetime AT TIME ZONE COALESCE(start_timezone, 'UTC')) AT TIME ZONE 'UTC')
+
     """)
     events = cur.fetchall()
     cur.close()
